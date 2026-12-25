@@ -13,14 +13,14 @@ Reidel CRM Hub is a lightweight CRM for Nextcloud. It links Contacts, Files, Dec
 - **Activity Timeline:** A unified activity feed plus a Nextcloud Dashboard widget.
 - **Tasks and Notes:** Contact- and project-scoped work items and notes.
 - **Reports and Exports:** CRM analytics and CSV exports.
-- **Automation:** Windmill REST integration and Groundhogg contact synchronization.
+- **Automation:** Windmill REST integration (bearer-token REST surface).
 - **Nextcloud Integration:** Contacts panels, unified search, notifications, and file/Deck/Mail activity hooks.
 
 ## Requirements
 
 - Nextcloud 34 or 35.
 - PHP 8.1 or later.
-- Nextcloud Contacts is recommended; Files, Deck, Mail, Calendar, Windmill, and Groundhogg integrations are optional.
+- Nextcloud Contacts is recommended; Files, Deck, Mail, Calendar, and Windmill integrations are optional.
 
 ## Installation
 

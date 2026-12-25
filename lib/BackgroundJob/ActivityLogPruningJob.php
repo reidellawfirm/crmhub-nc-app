@@ -18,9 +18,8 @@ use Psr\Log\LoggerInterface;
  * `activity_log_retention_days` (default 180 days).  Deletion is performed
  * in safe batches of 500 rows so the DB is never locked for an extended period.
  *
- * The sync_log table has its own PurgeSyncLogJob with a 90-day retention;
- * activity_log entries are kept longer (180 d default) because they drive the
- * contact/project timeline views and the NC Activity history.
+ * Activity_log entries drive the contact/project timeline views and the NC
+ * Activity history, which is why retention defaults to 180 days.
  */
 class ActivityLogPruningJob extends TimedJob {
 

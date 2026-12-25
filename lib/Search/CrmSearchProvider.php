@@ -63,13 +63,14 @@ class CrmSearchProvider implements IProvider {
 			ownerId: $ownerId,
 		);
 		foreach ($contacts as $contact) {
+			$email = $contact->getEmail() ?? '';
 			$fullName = trim(($contact->getFirstName() ?? '') . ' ' . ($contact->getLastName() ?? ''));
 			if ($fullName === '') {
-				$fullName = $contact->getEmail();
+				$fullName = $email !== '' ? $email : ($contact->getOrganization() ?? 'Contact #' . $contact->getId());
 			}
-			$subline = $contact->getEmail();
+			$subline = $email;
 			if ($contact->getPhone() !== null && $contact->getPhone() !== '') {
-				$subline .= ' · ' . $contact->getPhone();
+				$subline = $subline !== '' ? $subline . ' · ' . $contact->getPhone() : $contact->getPhone();
 			}
 			$entries[] = new SearchResultEntry(
 				thumbnailUrl: '',

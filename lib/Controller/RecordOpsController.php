@@ -8,8 +8,10 @@ use OCA\ReidelCrm\Db\ActivityMapper;
 use OCA\ReidelCrm\Db\Contact;
 use OCA\ReidelCrm\Db\ContactMapper;
 use OCA\ReidelCrm\Db\NoteMapper;
+use OCA\ReidelCrm\Db\CalendarLinkMapper;
 use OCA\ReidelCrm\Db\ProjectMapper;
 use OCA\ReidelCrm\Service\ActivityService;
+use OCA\ReidelCrm\Service\ContactCacheService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -30,8 +32,10 @@ class RecordOpsController extends Controller {
 		private ContactMapper $contactMapper,
 		private ProjectMapper $projectMapper,
 		private NoteMapper $noteMapper,
+		private CalendarLinkMapper $calendarLinkMapper,
 		private ActivityMapper $activityMapper,
 		private ActivityService $activity,
+		private ContactCacheService $contactService,
 		private IDBConnection $db,
 		private IUserSession $userSession,
 	) {
@@ -60,6 +64,7 @@ class RecordOpsController extends Controller {
 		try {
 			$projects = $this->projectMapper->reassignContact($fromId, $toId);
 			$notes = $this->noteMapper->reassignContact($fromId, $toId);
+			$this->calendarLinkMapper->reassignContact($fromId, $toId);
 			$activity = $this->activityMapper->reassignContact($fromId, $toId);
 			$this->contactMapper->delete($from);
 			$this->db->commit();
@@ -67,6 +72,14 @@ class RecordOpsController extends Controller {
 			$this->db->rollBack();
 			return new DataResponse(['error' => $e->getMessage()], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
+
+		// Now that the CRM row is gone, remove the losing record's Nextcloud
+		// Contacts vCard. Run AFTER commit: if the DAV backend dispatches
+		// CardDeletedEvent, the listener looks the UID up, finds nothing and
+		// no-ops — so it cannot cascade-delete the rows we just reassigned.
+		// Without this the vCard would be re-imported by the next CardDAV event
+		// and resurrect the merged record. Failures are logged, non-fatal.
+		$this->contactService->detachLinkedVCard($from);
 
 		$this->activity->log(
 			contactCacheId: $toId,
@@ -97,7 +110,10 @@ class RecordOpsController extends Controller {
 		// as Entity::setId() does not accept null in all NC versions.
 		$copy = new Contact();
 		$copy->setVcardUid('crm-' . bin2hex(random_bytes(8)));
-		$copy->setEmail($src->getEmail());
+		// Email is UNIQUE across the cache, so the clone starts without one.
+		// Leaving it NULL (the column is nullable) avoids a DB constraint error
+		// and lets the user supply the address before the record is used.
+		$copy->setEmail(null);
 		$copy->setFirstName($src->getFirstName());
 		$copy->setLastName($src->getLastName());
 		$copy->setPhone($src->getPhone());

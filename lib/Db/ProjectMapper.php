@@ -60,6 +60,22 @@ class ProjectMapper extends QBMapper {
 		return $this->findEntities($qb);
 	}
 
+	/**
+	 * Find the project that was adopted for a given Tally submission id.
+	 * Used by the case-adoption sweep for idempotency.
+	 */
+	public function findBySubmissionId(string $submissionId): ?Project {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('submission_id', $qb->createNamedParameter($submissionId)))
+			->setMaxResults(1);
+		try {
+			return $this->findEntity($qb);
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
 	/** @return Project[] */
 	public function findByFolderNodeId(int $nodeId): array {
 		$qb = $this->db->getQueryBuilder();
@@ -136,6 +152,22 @@ class ProjectMapper extends QBMapper {
 	}
 
 	/**
+	 * Find a project by its case folder name (e.g. 2026Ell0010).
+	 * Used to match a Nextcloud Tasks note that quotes a case number.
+	 */
+	public function findByFolderName(string $folderName): ?Project {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('folder_name', $qb->createNamedParameter($folderName)))
+			->setMaxResults(1);
+		try {
+			return $this->findEntity($qb);
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
+	/**
 	 * Find overdue active projects: status = 'active', due_date is set and
 	 * is older than $dueBefore (unix timestamp).
 	 * Used by OverdueProjectJob to generate reminder activity entries.
@@ -176,8 +208,7 @@ class ProjectMapper extends QBMapper {
 
 	/**
 	 * Returns all active projects that have a due_date set (any date — past or future).
-	 * Used by CalendarSyncJob to ensure every project with a due date has a
-	 * corresponding calendar event, regardless of who owns it.
+	 * Used by the overdue-project sweep for projects that have a due date.
 	 *
 	 * @return Project[]
 	 */

@@ -37,17 +37,13 @@ return [
 		['name' => 'contactsApi#update',           'url' => '/api/contacts/{id}',             'verb' => 'PUT'],
 		['name' => 'contactsApi#destroy',          'url' => '/api/contacts/{id}',             'verb' => 'DELETE'],
 		['name' => 'contactsApi#activity',         'url' => '/api/contacts/{id}/activity',    'verb' => 'GET'],
+		['name' => 'contactsApi#calendarLinks',    'url' => '/api/contacts/{id}/calendar',    'verb' => 'GET'],
 		['name' => 'contactsApi#summary',          'url' => '/api/contacts/{id}/summary',     'verb' => 'GET'],
 		['name' => 'contactsApi#createActivity',   'url' => '/api/contacts/{id}/activity',    'verb' => 'POST'],
-		['name' => 'contactsApi#getTasks',         'url' => '/api/contacts/{id}/tasks',       'verb' => 'GET'],
-		['name' => 'contactsApi#createTask',       'url' => '/api/contacts/{id}/tasks',       'verb' => 'POST'],
 		['name' => 'contactsApi#moveStage',        'url' => '/api/contacts/{id}/move-stage',  'verb' => 'POST'],
 
 		// Global CRM activity feed (recent entries across all owned contacts)
 		['name' => 'contactsApi#recent', 'url' => '/api/activity', 'verb' => 'GET'],
-
-		// Tasks (standalone update endpoint for completing tasks from Contacts panel)
-		['name' => 'contactsApi#updateTask', 'url' => '/api/tasks/{id}', 'verb' => 'PUT'],
 
 		// Projects
 		['name' => 'projectsApi#index', 'url' => '/api/projects', 'verb' => 'GET'],
@@ -57,6 +53,7 @@ return [
 		['name' => 'projectsApi#update', 'url' => '/api/projects/{id}', 'verb' => 'PUT'],
 		['name' => 'projectsApi#destroy', 'url' => '/api/projects/{id}', 'verb' => 'DELETE'],
 		['name' => 'projectsApi#projectActivity', 'url' => '/api/projects/{id}/activity', 'verb' => 'GET'],
+		['name' => 'projectsApi#calendarLinks', 'url' => '/api/projects/{id}/calendar', 'verb' => 'GET'],
 
 		// Notes
 		['name' => 'notesApi#forContact', 'url' => '/api/contacts/{contactId}/notes', 'verb' => 'GET'],
@@ -76,10 +73,6 @@ return [
 		['name' => 'integrations#emailArchive', 'url' => '/api/integrations/email/archive', 'verb' => 'POST'],
 		['name' => 'integrations#funnelEvent', 'url' => '/api/integrations/funnel/event', 'verb' => 'POST'],
 
-		// Groundhogg sync (Phase 4)
-		['name' => 'sync#runIncremental', 'url' => '/api/sync/groundhogg', 'verb' => 'POST'],
-		['name' => 'sync#runFull', 'url' => '/api/sync/groundhogg/full', 'verb' => 'POST'],
-		['name' => 'sync#log', 'url' => '/api/sync/log', 'verb' => 'GET'],
 
 		// Analytics (Phase 4/5)
 		['name' => 'analyticsApi#trends', 'url' => '/api/analytics/trends', 'verb' => 'GET'],
@@ -91,11 +84,5 @@ return [
 		['name' => 'exportApi#exportContacts', 'url' => '/api/export/contacts', 'verb' => 'GET'],
 		['name' => 'exportApi#exportProjects', 'url' => '/api/export/projects', 'verb' => 'GET'],
 		['name' => 'exportApi#exportActivities', 'url' => '/api/export/activities', 'verb' => 'GET'],
-
-		// Webhooks CRUD (Phase 4/5)
-		['name' => 'webhookApi#index', 'url' => '/api/webhooks', 'verb' => 'GET'],
-		['name' => 'webhookApi#create', 'url' => '/api/webhooks', 'verb' => 'POST'],
-		['name' => 'webhookApi#update', 'url' => '/api/webhooks/{id}', 'verb' => 'PUT'],
-		['name' => 'webhookApi#destroy', 'url' => '/api/webhooks/{id}', 'verb' => 'DELETE'],
 	],
 ];

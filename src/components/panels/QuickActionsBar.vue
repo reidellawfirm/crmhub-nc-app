@@ -8,11 +8,6 @@
 				{{ t('crmhub_nc_app', 'Note') }}
 			</NcButton>
 
-			<NcButton type="secondary" class="crm-quick-actions__btn" @click="showTaskModal = true">
-				<template #icon><CheckboxMarkedOutlineIcon :size="16" /></template>
-				{{ t('crmhub_nc_app', 'Task') }}
-			</NcButton>
-
 			<NcButton type="secondary" class="crm-quick-actions__btn" @click="showActivityModal = true">
 				<template #icon><PhoneOutlineIcon :size="16" /></template>
 				{{ t('crmhub_nc_app', 'Activity') }}
@@ -45,43 +40,6 @@
 					<NcButton type="primary" :disabled="!noteContent.trim() || saving" @click="saveNote">
 						<template #icon><ContentSaveOutlineIcon :size="16" /></template>
 						{{ saving ? t('crmhub_nc_app', 'Saving…') : t('crmhub_nc_app', 'Save Note') }}
-					</NcButton>
-				</div>
-			</div>
-		</NcModal>
-
-		<!-- ── CREATE TASK ── -->
-		<NcModal v-if="showTaskModal" size="small" @close="closeTask">
-			<template #header>{{ t('crmhub_nc_app', 'Create Task') }}</template>
-			<div class="crm-modal-body">
-				<div class="crm-field">
-					<label class="crm-field__label">{{ t('crmhub_nc_app', 'Title') }} <span class="crm-field__required">*</span></label>
-					<NcTextField
-						v-model="task.title"
-						:placeholder="t('crmhub_nc_app', 'e.g. Follow up on proposal')"
-					/>
-				</div>
-				<div class="crm-field">
-					<label class="crm-field__label">{{ t('crmhub_nc_app', 'Due date') }}</label>
-					<input
-						v-model="task.dueAtStr"
-						type="datetime-local"
-						class="crm-date-input"
-					/>
-				</div>
-				<div class="crm-field">
-					<label class="crm-field__label">{{ t('crmhub_nc_app', 'Notes') }}</label>
-					<NcTextArea
-						v-model="task.notes"
-						:rows="2"
-						:placeholder="t('crmhub_nc_app', 'Optional task notes…')"
-					/>
-				</div>
-				<div class="crm-modal-footer">
-					<NcButton type="tertiary" @click="closeTask">{{ t('crmhub_nc_app', 'Cancel') }}</NcButton>
-					<NcButton type="primary" :disabled="!task.title.trim() || saving" @click="saveTask">
-						<template #icon><ContentSaveOutlineIcon :size="16" /></template>
-						{{ saving ? t('crmhub_nc_app', 'Saving…') : t('crmhub_nc_app', 'Create Task') }}
 					</NcButton>
 				</div>
 			</div>
@@ -199,16 +157,13 @@ export default {
 		// Parent can open a specific modal by setting this prop (null = none)
 		forcedModal: { type: String, default: null },
 	},
-	emits: ['note-added', 'task-added', 'meeting-scheduled', 'stage-moved', 'folder-created', 'modal-closed'],
+	emits: ['note-added', 'meeting-scheduled', 'stage-moved', 'folder-created', 'modal-closed'],
 	data() {
 		return {
 			saving: false,
 			// Note
 			showNoteModal:     false,
 			noteContent:       '',
-			// Task
-			showTaskModal:     false,
-			task:              { title: '', dueAtStr: '', notes: '' },
 			// Activity
 			showActivityModal: false,
 			activityType:      null,
@@ -245,14 +200,12 @@ export default {
 		forcedModal(val) {
 			if (!val) return
 			if (val === 'note')     this.showNoteModal     = true
-			if (val === 'task')     this.showTaskModal     = true
 			if (val === 'activity') this.showActivityModal = true
 			if (val === 'folder')   this.showFolderModal   = true
 			if (val === 'stage')    this.showStageModal    = true
 		},
 		// Emit modal-closed when all modals close so parent resets showModal
 		showNoteModal(v)     { if (!v) this.$emit('modal-closed') },
-		showTaskModal(v)     { if (!v) this.$emit('modal-closed') },
 		showActivityModal(v) { if (!v) this.$emit('modal-closed') },
 		showFolderModal(val) {
 			if (!val) { this.$emit('modal-closed'); return }
@@ -281,35 +234,6 @@ export default {
 				this.closeNote()
 			} catch {
 				showError(t('crmhub_nc_app', 'Failed to save note'))
-			} finally {
-				this.saving = false
-			}
-		},
-
-		// ── Task ──────────────────────────────────────────────────────────────
-		closeTask() { this.showTaskModal = false; this.task = { title: '', dueAtStr: '', notes: '' } },
-		async saveTask() {
-			if (!this.task.title.trim() || this.saving) return
-			this.saving = true
-			try {
-				const dueAt = this.task.dueAtStr
-					? Math.floor(new Date(this.task.dueAtStr).getTime() / 1000)
-					: null
-
-				await axios.post(
-					generateUrl(`/apps/crmhub_nc_app/api/contacts/${this.contactId}/tasks`),
-					{
-						title: this.task.title.trim(),
-						dueAt,
-						notes: (this.task.notes || '').trim() || null,
-					}
-				)
-				showSuccess(t('crmhub_nc_app', 'Task created'))
-				this.$emit('task-added')
-				this.closeTask()
-			} catch (e) {
-				const msg = e?.response?.data?.message
-				showError(msg || t('crmhub_nc_app', 'Failed to create task'))
 			} finally {
 				this.saving = false
 			}

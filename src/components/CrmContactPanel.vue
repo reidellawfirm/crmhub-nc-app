@@ -82,26 +82,6 @@
 				<div class="rd-col rd-col--right">
 					<ProjectsCard :projects="projects" @new-project="openModal('folder')" />
 
-					<!-- Tasks & Reminders -->
-					<div class="rd-card">
-						<div class="rd-card__header">
-							<CheckAllIcon class="rd-card__icon" />
-							<h3 class="rd-card__title">
-								{{ t('crmhub_nc_app', 'Tasks & Reminders') }}
-								<span v-if="overdueTasks > 0 || pendingTasks > 0" class="rd-badge" :class="{ 'rd-badge--warn': overdueTasks > 0 }">
-									{{ overdueTasks > 0 ? overdueTasks : pendingTasks }}
-								</span>
-							</h3>
-						</div>
-						<div class="rd-card__body rd-card__body--no-pad">
-							<TasksPanel
-								:contact-id="contact.id"
-								:refresh-key="tasksRefreshKey"
-								@tasks-loaded="onTasksLoaded"
-							/>
-						</div>
-					</div>
-
 					<ContactDeckCard v-if="deckProjects.length" :projects="deckProjects" />
 					
 					<ActivityTimeline :entries="activity" />
@@ -111,6 +91,8 @@
 					
 					<ContactFilesCard :projects="projects" />
 
+					<CalendarTasksPanel :links="calendarLinks" />
+
 					<!-- Quick Actions (Note, Task, Activity, Folder, Stage buttons + modals) -->
 					<QuickActionsBar
 						v-if="contact"
@@ -119,7 +101,6 @@
 						:forced-modal="pendingModal"
 						@modal-closed="pendingModal = null"
 						@note-added="onNoteAdded"
-						@task-added="tasksRefreshKey++"
 						@meeting-scheduled="refreshActivity"
 						@stage-moved="refreshContact"
 						@folder-created="onProjectCreated"
@@ -140,12 +121,12 @@ import api from '../api.js'
 
 import QuickActionsBar from './panels/QuickActionsBar.vue'
 import CrmInfoPanel    from './panels/CrmInfoPanel.vue'
-import TasksPanel      from './panels/TasksPanel.vue'
 import NotesCard       from './NotesCard.vue'
 import ProjectsCard    from './ProjectsCard.vue'
 import ContactFilesCard from './ContactFilesCard.vue'
 import ContactDeckCard  from './ContactDeckCard.vue'
 import ActivityTimeline from './ActivityTimeline.vue'
+import CalendarTasksPanel from './CalendarTasksPanel.vue'
 import ContactSummaryCard from './ContactSummaryCard.vue'
 
 import LightningBoltIcon from 'vue-material-design-icons/LightningBolt.vue'
@@ -159,7 +140,6 @@ import LabelOutlineIcon from 'vue-material-design-icons/LabelOutline.vue'
 import NoteOutlineIcon from 'vue-material-design-icons/NoteOutline.vue'
 import ClockOutlineIcon from 'vue-material-design-icons/ClockOutline.vue'
 import FolderOutlineIcon from 'vue-material-design-icons/FolderOutline.vue'
-import CheckAllIcon from 'vue-material-design-icons/CheckAll.vue'
 import FileDocumentOutlineIcon from 'vue-material-design-icons/FileDocumentOutline.vue'
 import ViewDashboardOutlineIcon from 'vue-material-design-icons/ViewDashboardOutline.vue'
 
@@ -198,16 +178,16 @@ export default {
 	components: {
 		QuickActionsBar,
 		CrmInfoPanel,
-		TasksPanel,
 		NotesCard,
 		ProjectsCard,
 		ContactFilesCard,
 		ContactDeckCard,
 		ActivityTimeline,
 		ContactSummaryCard,
+		CalendarTasksPanel,
 		LightningBoltIcon, AccountAlertOutlineIcon, NotePlusOutlineIcon,
 		CheckCircleOutlineIcon, PhoneOutlineIcon, FolderPlusOutlineIcon,
-		TargetIcon, LabelOutlineIcon, CheckAllIcon,
+		TargetIcon, LabelOutlineIcon,
 	},
 
 	props: {
@@ -225,10 +205,8 @@ export default {
 			projects:        [],
 			notes:           [],
 			activity:        [],
+			calendarLinks:   [],
 			activityLimit:   20,
-			pendingTasks:    0,
-			overdueTasks:    0,
-			tasksRefreshKey: 0,
 			pendingModal:    null,
 		}
 	},
@@ -330,10 +308,11 @@ export default {
 
 		async loadAllData() {
 			const cid = this.contact.id
-			;[this.projects, this.notes, this.activity] = await Promise.all([
+			;[this.projects, this.notes, this.activity, this.calendarLinks] = await Promise.all([
 				api.projects.forContact(cid).catch(() => []),
 				api.notes.forContact(cid).catch(() => []),
 				api.contacts.activity(cid, this.activityLimit).catch(() => []),
+				api.contacts.calendarLinks(cid).catch(() => []),
 			])
 		},
 
@@ -356,11 +335,6 @@ export default {
 		async loadMoreActivity() {
 			this.activityLimit += 20
 			await this.refreshActivity()
-		},
-
-		onTasksLoaded({ pending, overdue }) {
-			this.pendingTasks = pending
-			this.overdueTasks = overdue
 		},
 
 		async addNote(content) {

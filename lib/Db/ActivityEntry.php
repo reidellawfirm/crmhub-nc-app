@@ -21,8 +21,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setSource(string $v)
  * @method int getOccurredAt()
  * @method void setOccurredAt(int $v)
- * @method string|null getThreadId()
- * @method void setThreadId(?string $v)
+ * @method string|null getDedupeKey()
+ * @method void setDedupeKey(?string $v)
  */
 class ActivityEntry extends Entity {
 	protected int $contactCacheId = 0;
@@ -32,7 +32,7 @@ class ActivityEntry extends Entity {
 	protected ?string $metadataJson = null;
 	protected string $source = 'nextcloud';
 	protected int $occurredAt = 0;
-	protected ?string $threadId = null;
+	protected ?string $dedupeKey = null;
 
 	public function __construct() {
 		$this->addType('contactCacheId', 'integer');
@@ -42,7 +42,7 @@ class ActivityEntry extends Entity {
 		$this->addType('metadataJson', 'string');
 		$this->addType('source', 'string');
 		$this->addType('occurredAt', 'integer');
-		$this->addType('threadId', 'string');
+		$this->addType('dedupeKey', 'string');
 	}
 
 	public function jsonSerialize(): array {
@@ -55,7 +55,6 @@ class ActivityEntry extends Entity {
 			'metadata' => $this->metadataJson ? json_decode($this->metadataJson, true) : null,
 			'source' => $this->source,
 			'occurredAt' => $this->occurredAt,
-			'threadId' => $this->threadId,
 		];
 	}
 }

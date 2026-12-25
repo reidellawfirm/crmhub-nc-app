@@ -24,6 +24,27 @@ class ContactMapper extends QBMapper {
 		return $this->findEntity($qb);
 	}
 
+	/**
+	 * Bump reidel_contacts_cache.last_activity_at to $timestamp when it is newer
+	 * than the stored value. Direct UPDATE (not entity save) so callers holding
+	 * a stale Contact object cannot clobber other columns.
+	 */
+	public function touchLastActivity(int $contactId, int $timestamp): void {
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update($this->getTableName())
+				->set('last_activity_at', $qb->createNamedParameter($timestamp, IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($contactId, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->orX(
+					$qb->expr()->isNull('last_activity_at'),
+					$qb->expr()->lt('last_activity_at', $qb->createNamedParameter($timestamp, IQueryBuilder::PARAM_INT)),
+				));
+			$qb->executeStatement();
+		} catch (\Throwable) {
+			// Non-fatal: the activity row itself is the source of truth.
+		}
+	}
+
 	public function findByVcardUid(string $uid): Contact {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')->from($this->getTableName())
@@ -31,11 +52,20 @@ class ContactMapper extends QBMapper {
 		return $this->findEntity($qb);
 	}
 
-	public function findByGhContactId(int $ghId): Contact {
+	/**
+	 * Find the CRM contact that carries a given Tally submission id (case adoption).
+	 * Returns null when no contact has been linked to that submission yet.
+	 */
+	public function findBySubmissionId(string $submissionId): ?Contact {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')->from($this->getTableName())
-			->where($qb->expr()->eq('gh_contact_id', $qb->createNamedParameter($ghId, IQueryBuilder::PARAM_INT)));
-		return $this->findEntity($qb);
+			->where($qb->expr()->eq('submission_id', $qb->createNamedParameter($submissionId)))
+			->setMaxResults(1);
+		try {
+			return $this->findEntity($qb);
+		} catch (DoesNotExistException) {
+			return null;
+		}
 	}
 
 	/**

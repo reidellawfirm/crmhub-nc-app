@@ -29,19 +29,13 @@ class ConfigController extends Controller {
 			'windmill_token_set'     => $this->appConfig->getValueString(Application::APP_ID, 'windmill_token', '') !== '',
 			'windmill_token_expires_at' => $tokenExpiresAt,
 			'windmill_token_expired' => $tokenExpiresAt > 0 && time() > $tokenExpiresAt,
-			'gh_base_url'            => $this->appConfig->getValueString(Application::APP_ID, 'gh_base_url', ''),
-			'gh_api_key_set'         => $this->appConfig->getValueString(Application::APP_ID, 'gh_api_key', '') !== '',
-			'email_archive_subfolder' => $this->appConfig->getValueString(Application::APP_ID, 'email_archive_subfolder', 'Emails'),
+			'email_archive_subfolder' => $this->appConfig->getValueString(Application::APP_ID, 'email_archive_subfolder', 'Correspondence'),
 			'default_project_folder' => $this->appConfig->getValueString(Application::APP_ID, 'default_project_folder', 'CRM Projects'),
-			'onboarding_enabled'     => $this->appConfig->getValueString(Application::APP_ID, 'onboarding_enabled', 'no'),
-			'onboarding_project_template' => $this->appConfig->getValueString(Application::APP_ID, 'onboarding_project_template', 'New Matter'),
-			'onboarding_project_type'     => $this->appConfig->getValueString(Application::APP_ID, 'onboarding_project_type', ''),
-			'onboarding_auto_folder'      => $this->appConfig->getValueString(Application::APP_ID, 'onboarding_auto_folder', 'no'),
-			'onboarding_deck_board'       => $this->appConfig->getValueString(Application::APP_ID, 'onboarding_deck_board', ''),
-			// Calendar integration health (set by CalendarService on failures)
-			'cal_error_count'        => (int)$this->appConfig->getValueString(Application::APP_ID, 'cal_error_count', '0'),
-			'cal_last_error'         => $this->appConfig->getValueString(Application::APP_ID, 'cal_last_error', ''),
-			'cal_last_error_at'      => (int)$this->appConfig->getValueString(Application::APP_ID, 'cal_last_error_at', '0'),
+			'case_files_path' => $this->appConfig->getValueString(Application::APP_ID, 'case_files_path', 'Law_Firm/Case_Files'),
+			'deck_project_board_ids' => $this->appConfig->getValueString(Application::APP_ID, 'deck_project_board_ids', '22,12,13,23'),
+			'case_adoption_enabled' => $this->appConfig->getValueString(Application::APP_ID, 'case_adoption_enabled', 'no'),
+			'case_adoption_tags' => $this->appConfig->getValueString(Application::APP_ID, 'case_adoption_tags', 'Business Sale,Compliance Memo,FDD Review,Franchise Exit'),
+			'calendar_include_ids' => $this->appConfig->getValueString(Application::APP_ID, 'calendar_include_ids', ''),
 			// Pruning / automation settings
 			'activity_log_retention_days' => (int)$this->appConfig->getValueString(Application::APP_ID, 'activity_log_retention_days', (string)\OCA\ReidelCrm\BackgroundJob\ActivityLogPruningJob::DEFAULT_RETENTION_DAYS),
 			'overdue_threshold_days'      => (int)$this->appConfig->getValueString(Application::APP_ID, 'overdue_threshold_days', '0'),
@@ -75,47 +69,43 @@ class ConfigController extends Controller {
 
 	public function setConfig(): DataResponse {
 		$windmillToken = $this->request->getParam('windmill_token');
-		$ghBaseUrl = $this->request->getParam('gh_base_url');
-		$ghApiKey = $this->request->getParam('gh_api_key');
 		$archiveSub = $this->request->getParam('email_archive_subfolder');
 
 		if ($windmillToken !== null && $windmillToken !== '') {
 			$this->appConfig->setValueString(Application::APP_ID, 'windmill_token', $this->crypto->encrypt($windmillToken));
 		}
-		if ($ghBaseUrl !== null) {
-			$this->appConfig->setValueString(Application::APP_ID, 'gh_base_url', rtrim($ghBaseUrl, '/'));
-		}
-		if ($ghApiKey !== null && $ghApiKey !== '') {
-			$this->appConfig->setValueString(Application::APP_ID, 'gh_api_key', $this->crypto->encrypt($ghApiKey));
-		}
 		if ($archiveSub !== null) {
-			$this->appConfig->setValueString(Application::APP_ID, 'email_archive_subfolder', trim($archiveSub, '/') ?: 'Emails');
+			$this->appConfig->setValueString(Application::APP_ID, 'email_archive_subfolder', trim($archiveSub, '/') ?: 'Correspondence');
 		}
 
-		// Phase B1/B2: Folder provisioning + onboarding settings
+		// Folder provisioning settings
 		$defaultFolder = $this->request->getParam('default_project_folder');
 		if ($defaultFolder !== null) {
 			$this->appConfig->setValueString(Application::APP_ID, 'default_project_folder', trim($defaultFolder, '/') ?: 'CRM Projects');
 		}
-		$onboardingEnabled = $this->request->getParam('onboarding_enabled');
-		if ($onboardingEnabled !== null) {
-			$this->appConfig->setValueString(Application::APP_ID, 'onboarding_enabled', $onboardingEnabled === 'yes' ? 'yes' : 'no');
+		$caseFilesPath = $this->request->getParam('case_files_path');
+		if ($caseFilesPath !== null) {
+			$this->appConfig->setValueString(Application::APP_ID, 'case_files_path', trim($caseFilesPath, '/') ?: 'Law_Firm/Case_Files');
 		}
-		$onboardingTemplate = $this->request->getParam('onboarding_project_template');
-		if ($onboardingTemplate !== null) {
-			$this->appConfig->setValueString(Application::APP_ID, 'onboarding_project_template', $onboardingTemplate ?: 'New Matter');
+		$deckBoardIds = $this->request->getParam('deck_project_board_ids');
+		if ($deckBoardIds !== null) {
+			$ids = array_filter(array_map('trim', explode(',', (string)$deckBoardIds)), static fn ($v) => ctype_digit($v) && (int)$v > 0);
+			$this->appConfig->setValueString(Application::APP_ID, 'deck_project_board_ids', implode(',', $ids));
 		}
-		$onboardingType = $this->request->getParam('onboarding_project_type');
-		if ($onboardingType !== null) {
-			$this->appConfig->setValueString(Application::APP_ID, 'onboarding_project_type', $onboardingType);
+		$caseAdoptionEnabled = $this->request->getParam('case_adoption_enabled');
+		if ($caseAdoptionEnabled !== null) {
+			$this->appConfig->setValueString(Application::APP_ID, 'case_adoption_enabled', $caseAdoptionEnabled === 'yes' ? 'yes' : 'no');
 		}
-		$onboardingAutoFolder = $this->request->getParam('onboarding_auto_folder');
-		if ($onboardingAutoFolder !== null) {
-			$this->appConfig->setValueString(Application::APP_ID, 'onboarding_auto_folder', $onboardingAutoFolder === 'yes' ? 'yes' : 'no');
+		$caseAdoptionTags = $this->request->getParam('case_adoption_tags');
+		if ($caseAdoptionTags !== null) {
+			$names = array_filter(array_map('trim', explode(',', (string)$caseAdoptionTags)), static fn ($v) => $v !== '');
+			$this->appConfig->setValueString(Application::APP_ID, 'case_adoption_tags', implode(',', $names));
 		}
-		$onboardingDeckBoard = $this->request->getParam('onboarding_deck_board');
-		if ($onboardingDeckBoard !== null) {
-			$this->appConfig->setValueString(Application::APP_ID, 'onboarding_deck_board', $onboardingDeckBoard);
+		// CalDAV calendar IDs the CRM should watch (empty = all calendars).
+		$calendarIds = $this->request->getParam('calendar_include_ids');
+		if ($calendarIds !== null) {
+			$ids = array_filter(array_map('trim', explode(',', (string)$calendarIds)), static fn ($v) => ctype_digit($v) && (int)$v > 0);
+			$this->appConfig->setValueString(Application::APP_ID, 'calendar_include_ids', implode(',', $ids));
 		}
 
 		// Pruning / automation settings

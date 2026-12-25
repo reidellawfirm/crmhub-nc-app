@@ -30,7 +30,7 @@ class ProjectService {
 		private IServerContainer $serverContainer,
 		private IAppConfig $appConfig,
 		private ContactMapper $contactMapper,
-		private ?CalendarService $calendar = null,
+		private ContactCacheService $contactCache,
 	) {
 	}
 
@@ -66,6 +66,26 @@ class ProjectService {
 		$project->setAssignedUserId($data['assignedUserId'] ?? null);
 		$project->setDeckBoardId(isset($data['deckBoardId']) ? (int)$data['deckBoardId'] : null);
 		$project->setDeckCardId(isset($data['deckCardId']) ? (int)$data['deckCardId'] : null);
+		// Case-adoption keys (set by the .case_meta.json sweep, absent for manual projects).
+		if (!empty($data['submissionId'])) {
+			$project->setSubmissionId((string)$data['submissionId']);
+		}
+		if (!empty($data['folderName'])) {
+			$project->setFolderName((string)$data['folderName']);
+		}
+		// Systemtag-trigger + intake metadata (set by case adoption, absent for manual projects).
+		if (!empty($data['systemTag'])) {
+			$project->setSystemTag((string)$data['systemTag']);
+		}
+		if (!empty($data['formId'])) {
+			$project->setFormId((string)$data['formId']);
+		}
+		if (!empty($data['intakeDate'])) {
+			$project->setIntakeDate((string)$data['intakeDate']);
+		}
+		if (!empty($data['clientDocsLink'])) {
+			$project->setClientDocsLink((string)$data['clientDocsLink']);
+		}
 		if (!empty($data['dueDate'])) {
 			$project->setDueDate((int)$data['dueDate']);
 		}
@@ -88,21 +108,11 @@ class ProjectService {
 			$this->createDeckCard($saved);
 		}
 
-		// Phase B1: Auto-provision a project folder in NC Files if enabled.
-		$autoFolder = !empty($data['autoCreateFolder'])
-			|| $this->appConfig->getValueString('crmhub_nc_app', 'onboarding_auto_folder', 'no') === 'yes';
-		if ($autoFolder && $saved->getFolderNodeId() === null) {
+		// Phase B1: Auto-provision a project folder in NC Files on request.
+		if (!empty($data['autoCreateFolder']) && $saved->getFolderNodeId() === null) {
 			$ownerUserId = $this->resolveContactOwner($contactId);
 			if ($ownerUserId !== null) {
 				$this->autoProvisionFolder($saved, $ownerUserId);
-			}
-		}
-
-		// Phase C1: Create a Calendar event if a due_date is specified.
-		if ($saved->getDueDate() !== null) {
-			$ownerUserId = $this->resolveContactOwner($contactId);
-			if ($ownerUserId !== null && $this->calendar !== null) {
-				$this->calendar->upsertProjectEvent($saved, $ownerUserId);
 			}
 		}
 
@@ -114,6 +124,10 @@ class ProjectService {
 			metadata: ['type' => $saved->getProjectType()],
 			actorUserId: $actorUserId,
 		);
+		// G9: the vCard NOTE block lists the contact's projects, so push it
+		// through to the Contacts app right away.
+		$this->contactCache->refreshVCard($contactId);
+
 		return $saved;
 	}
 
@@ -130,6 +144,10 @@ class ProjectService {
 			'deckBoardId' => 'setDeckBoardId',
 			'deckCardId' => 'setDeckCardId',
 			'dueDate' => 'setDueDate',
+			'systemTag' => 'setSystemTag',
+			'formId' => 'setFormId',
+			'intakeDate' => 'setIntakeDate',
+			'clientDocsLink' => 'setClientDocsLink',
 		];
 		$previousStatus = $project->getStatus();
 		foreach ($mapping as $key => $setter) {
@@ -154,18 +172,6 @@ class ProjectService {
 			$this->archiveDeckCard($updated);
 		}
 
-		// Phase C1: Sync Calendar event when due_date changes.
-		if (array_key_exists('dueDate', $data)) {
-			$ownerUserId = $this->resolveContactOwner($updated->getContactCacheId());
-			if ($ownerUserId !== null && $this->calendar !== null) {
-				if ($updated->getDueDate() !== null) {
-					$this->calendar->upsertProjectEvent($updated, $ownerUserId);
-				} else {
-					$this->calendar->deleteProjectEvent($updated, $ownerUserId);
-				}
-			}
-		}
-
 		$activityType = in_array($newStatus, $closedStatuses, true) && !in_array($previousStatus, $closedStatuses, true)
 			? ActivityService::TYPE_PROJECT_CLOSED
 			: ActivityService::TYPE_PROJECT_UPDATED;
@@ -178,6 +184,10 @@ class ProjectService {
 			projectId: $updated->getId(),
 			actorUserId: $actorUserId,
 		);
+
+		// G9: refresh the CRM block in the Contacts vCard (project list/status).
+		$this->contactCache->refreshVCard($updated->getContactCacheId());
+
 		return $updated;
 	}
 

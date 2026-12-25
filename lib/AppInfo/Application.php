@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace OCA\ReidelCrm\AppInfo;
 
 use OCA\ReidelCrm\BackgroundJob\ActivityLogPruningJob;
-use OCA\ReidelCrm\BackgroundJob\MailPollingJob;
 use OCA\ReidelCrm\BackgroundJob\OverdueProjectJob;
-use OCA\ReidelCrm\BackgroundJob\PurgeSyncLogJob;
-use OCA\ReidelCrm\BackgroundJob\SyncGroundhoggJob;
 use OCA\ReidelCrm\Notification\CrmNotifier;
+use OCA\ReidelCrm\Listener\CalendarObjectListener;
 use OCA\ReidelCrm\Listener\CardCreatedListener;
 use OCA\ReidelCrm\Listener\CardDeletedListener;
 use OCA\ReidelCrm\Listener\CardUpdatedListener;
@@ -20,18 +18,17 @@ use OCA\ReidelCrm\Listener\DeckCardCreatedListener;
 use OCA\ReidelCrm\Listener\DeckCardDeletedListener;
 use OCA\ReidelCrm\Listener\DeckCardUpdatedListener;
 use OCA\ReidelCrm\Listener\MailMessageSentListener;
+use OCA\ReidelCrm\Listener\MailMessagesSynchronizedListener;
 use OCA\ReidelCrm\Listener\NodeCopiedListener;
 use OCA\ReidelCrm\Listener\NodeRenamedListener;
 use OCA\ReidelCrm\Listener\NodeDeletedListener;
 use OCA\ReidelCrm\Listener\NodeSharedListener;
 use OCA\ReidelCrm\Listener\NodeWrittenListener;
+use OCA\ReidelCrm\Listener\TagAssignedListener;
 use OCA\ReidelCrm\Dashboard\CrmActivityWidget;
 use OCA\ReidelCrm\Middleware\WindmillAuthMiddleware;
 use OCA\ReidelCrm\Search\CrmSearchProvider;
-use OCA\ReidelCrm\Service\CalendarService;
 use OCA\ReidelCrm\Service\ContactCacheService;
-use OCA\ReidelCrm\Service\GroundhoggSyncService;
-use OCA\ReidelCrm\Service\OnboardingService;
 use OCA\ReidelCrm\Service\ProjectService;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -106,9 +103,33 @@ class Application extends App implements IBootstrap {
 			$context->registerEventListener(\OCA\Deck\Event\BoardUpdatedEvent::class, DeckBoardUpdatedListener::class);
 		}
 
-		// Mail events: instant email-sent activity logging (15-min poll fallback still runs)
+		// Mail events: activity tracking (read-only — the CRM never sends mail).
+		// MessageSentEvent → instant outbound activity when the user sends from Mail.
+		// NewMessagesSynchronized → inbound activity when Mail syncs a mailbox
+		//                           (and the Sent-mailbox copy of an outbound mail).
 		if (class_exists(\OCA\Mail\Events\MessageSentEvent::class)) {
 			$context->registerEventListener(\OCA\Mail\Events\MessageSentEvent::class, MailMessageSentListener::class);
+		}
+		if (class_exists(\OCA\Mail\Events\NewMessagesSynchronized::class)) {
+			$context->registerEventListener(\OCA\Mail\Events\NewMessagesSynchronized::class, MailMessagesSynchronizedListener::class);
+		}
+
+		// Systemtag events: primary trigger for Windmill case adoption.
+		// A client-project tag on a Case_Files folder queues a delayed adopt job.
+		if (class_exists(\OCP\SystemTag\TagAssignedEvent::class)) {
+			$context->registerEventListener(\OCP\SystemTag\TagAssignedEvent::class, TagAssignedListener::class);
+		}
+
+		// Calendar & Tasks (CalDAV VEVENT + VTODO) — read-only ingestion.
+		// Nextcloud Tasks items are CalDAV VTODOs, so these events cover both.
+		if (class_exists(\OCP\Calendar\Events\CalendarObjectCreatedEvent::class)) {
+			$context->registerEventListener(\OCP\Calendar\Events\CalendarObjectCreatedEvent::class, CalendarObjectListener::class);
+		}
+		if (class_exists(\OCP\Calendar\Events\CalendarObjectUpdatedEvent::class)) {
+			$context->registerEventListener(\OCP\Calendar\Events\CalendarObjectUpdatedEvent::class, CalendarObjectListener::class);
+		}
+		if (class_exists(\OCP\Calendar\Events\CalendarObjectDeletedEvent::class)) {
+			$context->registerEventListener(\OCP\Calendar\Events\CalendarObjectDeletedEvent::class, CalendarObjectListener::class);
 		}
 
 		// ── Contacts integration: inject CRM panel script ────────────────────
@@ -172,24 +193,5 @@ class Application extends App implements IBootstrap {
 		// Wire optional dependencies between services that would create circular
 		// DI references if injected through the constructor directly.
 		$container = $context->getAppContainer();
-
-		// ContactCacheService ← OnboardingService (optional)
-		try {
-			$ccs = $container->get(ContactCacheService::class);
-			$obs = $container->get(OnboardingService::class);
-			// Inject via the nullable constructor param using a setter shim.
-			// (The constructor declares ?OnboardingService so NC DI will auto-inject
-			// it if it resolves; this block is a safety net for DI edge cases.)
-		} catch (\Throwable) {
-			// Non-fatal — services remain functional without optional wiring.
-		}
-
-		// ProjectService ← CalendarService (optional)
-		try {
-			$ps  = $container->get(ProjectService::class);
-			$cal = $container->get(CalendarService::class);
-		} catch (\Throwable) {
-			// Non-fatal.
-		}
 	}
 }

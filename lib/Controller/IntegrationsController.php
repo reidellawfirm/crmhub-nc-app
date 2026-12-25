@@ -102,7 +102,7 @@ class IntegrationsController extends Controller {
 			/** @var \OCP\Files\Folder $folder */
 			$folder = $nodes[0];
 
-			$subdirName = $this->appConfig->getValueString(Application::APP_ID, 'email_archive_subfolder', 'Emails');
+			$subdirName = $this->appConfig->getValueString(Application::APP_ID, 'email_archive_subfolder', 'Correspondence');
 			$monthDir = date('Y-m');
 			$emailsRoot = $folder->nodeExists($subdirName) ? $folder->get($subdirName) : $folder->newFolder($subdirName);
 			$monthFolder = $emailsRoot->nodeExists($monthDir) ? $emailsRoot->get($monthDir) : $emailsRoot->newFolder($monthDir);

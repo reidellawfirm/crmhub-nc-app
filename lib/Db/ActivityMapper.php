@@ -150,6 +150,35 @@ class ActivityMapper extends QBMapper {
 	}
 
 	/**
+	 * True when an activity row already carries $dedupeKey. Used by the mail
+	 * listeners to guarantee one row per RFC Message-ID.
+	 */
+	public function hasDedupeKey(string $dedupeKey): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('dedupe_key', $qb->createNamedParameter(mb_substr($dedupeKey, 0, 128))))
+			->setMaxResults(1);
+		$res = $qb->executeQuery();
+		$hit = $res->fetch() !== false;
+		$res->closeCursor();
+		return $hit;
+	}
+
+	public function findByDedupeKey(string $dedupeKey): ?ActivityEntry {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('dedupe_key', $qb->createNamedParameter(mb_substr($dedupeKey, 0, 128))))
+			->setMaxResults(1);
+		try {
+			return $this->findEntity($qb);
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return null;
+		}
+	}
+
+	/**
 	 * Delete activity_log rows older than $cutoffTimestamp in safe batches so
 	 * we never lock the table for an extended period.
 	 *

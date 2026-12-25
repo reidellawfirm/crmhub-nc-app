@@ -9,6 +9,16 @@
 				<dt>{{ t('crmhub_nc_app', 'Lead source') }}</dt>
 				<dd>{{ leadSource }}</dd>
 			</div>
+			<div v-if="contact.formId" class="rd-contact-summary__row">
+				<dt>{{ t('crmhub_nc_app', 'Intake form') }}</dt>
+				<dd>{{ contact.formId }}</dd>
+			</div>
+			<div v-if="contact.tags && contact.tags.length" class="rd-contact-summary__row rd-contact-summary__row--tags">
+				<dt>{{ t('crmhub_nc_app', 'Tags') }}</dt>
+				<dd>
+					<span v-for="tag in contact.tags" :key="tag" class="rd-chip rd-chip--tag">{{ tag }}</span>
+				</dd>
+			</div>
 			<div class="rd-contact-summary__row">
 				<dt>{{ t('crmhub_nc_app', 'Projects') }}</dt>
 				<dd>{{ projectCount }} · {{ openProjectCount }} {{ t('crmhub_nc_app', 'open') }}</dd>
@@ -32,12 +42,6 @@
 			<div class="rd-contact-summary__row">
 				<dt>{{ t('crmhub_nc_app', 'Deck cards') }}</dt>
 				<dd>{{ linkedDeckCount }}</dd>
-			</div>
-			<div class="rd-contact-summary__row rd-contact-summary__row--tags" v-if="tags.length">
-				<dt>{{ t('crmhub_nc_app', 'Tags') }}</dt>
-				<dd>
-					<span v-for="tag in tags" :key="tag" class="rd-chip rd-chip--tag">{{ tag }}</span>
-				</dd>
 			</div>
 			<div class="rd-contact-summary__row" v-if="projectTypes.length">
 				<dt>{{ t('crmhub_nc_app', 'Project types') }}</dt>
@@ -67,13 +71,7 @@ export default {
 	},
 	computed: {
 		leadSource() {
-			if (this.contact.ghContactId) {
-				return t('crmhub_nc_app', 'Groundhogg')
-			}
-			return t('crmhub_nc_app', 'CRM')
-		},
-		tags() {
-			return Array.isArray(this.contact.ghTags) ? this.contact.ghTags : []
+			return this.contact.leadSource || t('crmhub_nc_app', 'CRM')
 		},
 		projectCount() {
 			return this.projects.length

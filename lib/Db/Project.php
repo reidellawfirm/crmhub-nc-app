@@ -27,10 +27,20 @@ use OCP\AppFramework\Db\Entity;
  * @method void setAssignedUserId(?string $v)
  * @method int|null getDueDate()
  * @method void setDueDate(?int $v)
- * @method string|null getCalEventUid()
- * @method void setCalEventUid(?string $v)
  * @method string|null getPipelineStage()
  * @method void setPipelineStage(?string $v)
+ * @method string|null getSubmissionId()
+ * @method void setSubmissionId(?string $v)
+ * @method string|null getFolderName()
+ * @method void setFolderName(?string $v)
+ * @method string|null getSystemTag()
+ * @method void setSystemTag(?string $v)
+ * @method string|null getFormId()
+ * @method void setFormId(?string $v)
+ * @method string|null getIntakeDate()
+ * @method void setIntakeDate(?string $v)
+ * @method string|null getClientDocsLink()
+ * @method void setClientDocsLink(?string $v)
  * @method int getCreatedAt()
  * @method void setCreatedAt(int $v)
  * @method int getUpdatedAt()
@@ -47,8 +57,13 @@ class Project extends Entity {
 	protected ?int $deckCardId = null;
 	protected ?string $assignedUserId = null;
 	protected ?int $dueDate = null;
-	protected ?string $calEventUid = null;
 	protected ?string $pipelineStage = null;
+	protected ?string $submissionId = null;
+	protected ?string $folderName = null;
+	protected ?string $systemTag = null;
+	protected ?string $formId = null;
+	protected ?string $intakeDate = null;
+	protected ?string $clientDocsLink = null;
 	protected int $createdAt = 0;
 	protected int $updatedAt = 0;
 
@@ -63,8 +78,13 @@ class Project extends Entity {
 		$this->addType('deckCardId', 'integer');
 		$this->addType('assignedUserId', 'string');
 		$this->addType('dueDate', 'integer');
-		$this->addType('calEventUid', 'string');
 		$this->addType('pipelineStage', 'string');
+		$this->addType('submissionId', 'string');
+		$this->addType('folderName', 'string');
+		$this->addType('systemTag', 'string');
+		$this->addType('formId', 'string');
+		$this->addType('intakeDate', 'string');
+		$this->addType('clientDocsLink', 'string');
 		$this->addType('createdAt', 'integer');
 		$this->addType('updatedAt', 'integer');
 	}
@@ -82,8 +102,13 @@ class Project extends Entity {
 			'deckCardId' => $this->deckCardId,
 			'assignedUserId' => $this->assignedUserId,
 			'dueDate' => $this->dueDate,
-			'calEventUid' => $this->calEventUid,
 			'pipelineStage' => $this->pipelineStage,
+			'submissionId' => $this->submissionId,
+			'folderName' => $this->folderName,
+			'systemTag' => $this->systemTag,
+			'formId' => $this->formId,
+			'intakeDate' => $this->intakeDate,
+			'clientDocsLink' => $this->clientDocsLink,
 			'createdAt' => $this->createdAt,
 			'updatedAt' => $this->updatedAt,
 		];

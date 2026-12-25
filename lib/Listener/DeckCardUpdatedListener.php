@@ -72,8 +72,7 @@ class DeckCardUpdatedListener implements IEventListener {
 					if (!in_array($project->getStatus(), $closedStatuses, true)) {
 						// Use ProjectService::update() so that:
 						//   a) activity TYPE_PROJECT_CLOSED is logged
-						//   b) CalendarService::deleteProjectEvent() is called
-						//   c) archiveDeckCard() is NOT re-called (card already archived)
+						//   b) archiveDeckCard() is NOT re-called (card already archived)
 						$this->projectService->update(
 							$project->getId(),
 							['status' => 'closed'],

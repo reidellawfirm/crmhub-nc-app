@@ -37,13 +37,12 @@ class ActivityService {
 	public const TYPE_TAG_CHANGED = 'tag_changed';
 	public const TYPE_EMAIL_SENT = 'email_sent';
 	public const TYPE_EMAIL_RECEIVED = 'email_received';
-	public const TYPE_EMAIL_MATCHED = 'email_matched';
 	public const TYPE_FUNNEL_EVENT = 'funnel_event';
-	public const TYPE_SYNC = 'sync';
 	public const TYPE_RECORD_MERGED = 'record_merged';
-	public const TYPE_ONBOARDING = 'onboarding';
 	public const TYPE_CALENDAR_EVENT = 'calendar_event';
+	public const TYPE_TASK = 'task';
 	public const TYPE_OVERDUE = 'overdue';
+	public const TYPE_CASE_ADOPTED = 'case_adopted';
 
 	public function __construct(
 		private ActivityMapper $mapper,
@@ -60,9 +59,12 @@ class ActivityService {
 	 * @param string      $summary         Human-readable one-liner (max 500 chars)
 	 * @param int|null    $projectId       Related project ID, if any
 	 * @param array       $metadata        Arbitrary key→value context stored as JSON
-	 * @param string      $source          'nextcloud' | 'windmill' | 'groundhogg'
+	 * @param string      $source          'nextcloud' | 'windmill' | 'manual'
 	 * @param int|null    $occurredAt      Unix timestamp; defaults to now
 	 * @param string|null $actorUserId     NC user who triggered the action (null = system)
+	 * @param string|null $dedupeKey       Idempotency key (mail: RFC Message-ID). When a
+	 *                                     row with this key already exists, no new row is
+	 *                                     written and the existing entry is returned.
 	 */
 	public function log(
 		int $contactCacheId,
@@ -73,10 +75,26 @@ class ActivityService {
 		string $source = 'nextcloud',
 		?int $occurredAt = null,
 		?string $actorUserId = null,
+		?string $dedupeKey = null,
 	): ActivityEntry {
 		$timestamp = $occurredAt ?? time();
 
-		// ── 1. Write to CRM's own activity log ────────────────────────────
+		// Idempotency: a caller-supplied dedupe key (RFC Message-ID for mail) means
+		// the same event can never be logged twice. Return the existing row.
+		if ($dedupeKey !== null && $dedupeKey !== '') {
+			try {
+				if ($this->mapper->hasDedupeKey($dedupeKey)) {
+					$existing = $this->mapper->findByDedupeKey($dedupeKey);
+					if ($existing !== null) {
+						return $existing;
+					}
+				}
+			} catch (\Throwable $e) {
+				$this->logger->debug('ActivityService dedupe lookup failed: ' . $e->getMessage());
+			}
+		}
+
+		// ── 1. Write to CRM own activity log ─────────────────────────────
 		$entry = new ActivityEntry();
 		$entry->setContactCacheId($contactCacheId);
 		$entry->setProjectId($projectId);
@@ -85,12 +103,19 @@ class ActivityService {
 		$entry->setMetadataJson($metadata ? json_encode($metadata) : null);
 		$entry->setSource($source);
 		$entry->setOccurredAt($timestamp);
+		if ($dedupeKey !== null && $dedupeKey !== '') {
+			$entry->setDedupeKey(mb_substr($dedupeKey, 0, 128));
+		}
 		try {
 			$entry = $this->mapper->insert($entry);
 		} catch (\Throwable $e) {
 			$this->logger->warning('Failed to log CRM activity: ' . $e->getMessage(), ['exception' => $e]);
 			return $entry;
 		}
+
+		// Keep the denormalised contact.last_activity_at in step so contact
+		// lists can be sorted/filtered without touching the activity table.
+		$this->contactMapper->touchLastActivity($contactCacheId, $timestamp);
 
 		// ── 2. Mirror into native NC Activity stream ───────────────────────
 		// Resolve the NC user who owns this contact so the event appears in

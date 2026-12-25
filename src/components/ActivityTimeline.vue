@@ -51,10 +51,9 @@ import FolderEditOutlineIcon from 'vue-material-design-icons/FolderEditOutline.v
 import CardAccountMailOutlineIcon from 'vue-material-design-icons/CardAccountMailOutline.vue'
 import AlertCircleOutlineIcon from 'vue-material-design-icons/AlertCircleOutline.vue'
 import CalendarCheckOutlineIcon from 'vue-material-design-icons/CalendarCheckOutline.vue'
+import CheckboxMarkedOutlineIcon from 'vue-material-design-icons/CheckboxMarked.vue'
 import AccountRemoveOutlineIcon from 'vue-material-design-icons/AccountRemoveOutline.vue'
 import FolderCheckOutlineIcon from 'vue-material-design-icons/FolderCheckOutline.vue'
-import AccountPlusOutlineIcon from 'vue-material-design-icons/AccountPlusOutline.vue'
-import RefreshIcon from 'vue-material-design-icons/Refresh.vue'
 import AccountMultipleOutlineIcon from 'vue-material-design-icons/AccountMultipleOutline.vue'
 import TagOutlineIcon from 'vue-material-design-icons/TagOutline.vue'
 import FilterOutlineIcon from 'vue-material-design-icons/FilterOutline.vue'
@@ -72,19 +71,18 @@ const TYPE_MAP = {
 	vcard_linked: { label: 'Contact linked from vCard', icon: CardAccountMailOutlineIcon, key: 'contact' },
 	email_received: { label: 'Email received', icon: EmailOutlineIcon, key: 'email-in' },
 	email_sent: { label: 'Email sent', icon: EmailFastOutlineIcon, key: 'email-out' },
-	email_matched: { label: 'Email matched', icon: EmailOutlineIcon, key: 'email-in' },
 	file_added: { label: 'File added', icon: FileDocumentOutlineIcon, key: 'file' },
 	file_uploaded: { label: 'File uploaded', icon: FileDocumentOutlineIcon, key: 'file' },
 	folder_renamed: { label: 'Folder renamed', icon: FolderEditOutlineIcon, key: 'project' },
 	folder_deleted: { label: 'Folder deleted', icon: FolderEditOutlineIcon, key: 'project' },
 	deck_update: { label: 'Deck card updated', icon: FolderEditOutlineIcon, key: 'project' },
 	overdue: { label: 'Project overdue', icon: AlertCircleOutlineIcon, key: 'overdue' },
-	calendar_event: { label: 'Calendar event created', icon: CalendarCheckOutlineIcon, key: 'calendar' },
-	onboarding: { label: 'Client onboarding started', icon: AccountPlusOutlineIcon, key: 'contact' },
-	sync: { label: 'Data synced', icon: RefreshIcon, key: 'sync' },
+	calendar_event: { label: 'Calendar event linked', icon: CalendarCheckOutlineIcon, key: 'calendar' },
+	task: { label: 'Task linked', icon: CheckboxMarkedOutlineIcon, key: 'task' },
 	record_merged: { label: 'Records merged', icon: AccountMultipleOutlineIcon, key: 'contact' },
 	tag_changed: { label: 'Tag changed', icon: TagOutlineIcon, key: 'contact' },
 	funnel_event: { label: 'Funnel event', icon: FilterOutlineIcon, key: 'project' },
+	case_adopted: { label: 'Case adopted', icon: FolderPlusOutlineIcon, key: 'project' },
 }
 
 export default {
@@ -246,6 +244,5 @@ export default {
 
 	&--nextcloud  { background: rgba(0, 130, 201, 0.10); color: #0369a1; }
 	&--manual     { background: rgba(99, 102, 241, 0.10); color: #4338ca; }
-	&--groundhogg { background: rgba(245, 158, 11, 0.12); color: #b45309; }
 }
 </style>

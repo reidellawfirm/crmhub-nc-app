@@ -31,13 +31,12 @@ class Provider implements IActivityProvider {
 		ActivityService::TYPE_TAG_CHANGED      => 'Tag changed',
 		ActivityService::TYPE_EMAIL_SENT       => 'Email sent',
 		ActivityService::TYPE_EMAIL_RECEIVED   => 'Email received',
-		ActivityService::TYPE_EMAIL_MATCHED    => 'Email matched to contact',
 		ActivityService::TYPE_FUNNEL_EVENT     => 'Funnel event',
-		ActivityService::TYPE_SYNC             => 'Sync',
 		ActivityService::TYPE_RECORD_MERGED    => 'Records merged',
-		ActivityService::TYPE_ONBOARDING       => 'Client onboarding started',
-		ActivityService::TYPE_CALENDAR_EVENT   => 'Calendar event created',
+		ActivityService::TYPE_CALENDAR_EVENT   => 'Calendar event linked',
+		ActivityService::TYPE_TASK             => 'Task linked',
 		ActivityService::TYPE_OVERDUE          => 'Project overdue',
+		ActivityService::TYPE_CASE_ADOPTED     => 'Case adopted from intake metadata',
 		ActivityService::TYPE_CONTACT_DELETED  => 'Contact deleted',
 	];
 

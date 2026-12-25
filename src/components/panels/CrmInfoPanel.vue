@@ -22,7 +22,7 @@
 			<!-- Lead Source -->
 			<div class="ci__row">
 				<dt>{{ t('crmhub_nc_app', 'Lead Source') }}</dt>
-				<dd>{{ contact.ghContactId ? 'Groundhogg' : (contact.leadSource || '—') }}</dd>
+				<dd>{{ contact.leadSource || '—' }}</dd>
 			</div>
 
 			<!-- Contact Type -->
@@ -55,6 +55,26 @@
 				<dd><a :href="`mailto:${contact.email}`" class="ci__link ci__link--ellipsis">{{ contact.email }}</a></dd>
 			</div>
 
+			<!-- Form (Tally intake form id) -->
+			<div v-if="contact.formId" class="ci__row">
+				<dt>{{ t('crmhub_nc_app', 'Intake form') }}</dt>
+				<dd class="ci__mono">{{ contact.formId }}</dd>
+			</div>
+
+			<!-- Origination link -->
+			<div v-if="contact.originationLink" class="ci__row">
+				<dt>{{ t('crmhub_nc_app', 'Origination') }}</dt>
+				<dd><a :href="contact.originationLink" class="ci__link ci__link--ellipsis" target="_blank" rel="noopener noreferrer">{{ contact.originationLink }}</a></dd>
+			</div>
+
+			<!-- vCard CATEGORIES -->
+			<div v-if="contact.tags && contact.tags.length" class="ci__row">
+				<dt>{{ t('crmhub_nc_app', 'Tags') }}</dt>
+				<dd class="ci__tags">
+					<span v-for="tag in contact.tags" :key="tag" class="ci__chip ci__chip--tag">{{ tag }}</span>
+				</dd>
+			</div>
+
 			<!-- Health Score -->
 			<div class="ci__row">
 				<dt>{{ t('crmhub_nc_app', 'Health Score') }}</dt>
@@ -66,13 +86,6 @@
 				</dd>
 			</div>
 
-			<!-- Tags -->
-			<div v-if="tags.length" class="ci__row">
-				<dt>{{ t('crmhub_nc_app', 'Tags') }}</dt>
-				<dd class="ci__tags">
-					<span v-for="tag in tags" :key="tag" class="ci__chip ci__chip--tag">{{ tag }}</span>
-				</dd>
-			</div>
 
 			<!-- Last Activity (passed from parent) -->
 			<div v-if="lastActivityAt" class="ci__row">
@@ -117,6 +130,16 @@
 			<div class="ci__field">
 				<label class="ci__label">{{ t('crmhub_nc_app', 'Lead Source') }}</label>
 				<NcTextField v-model="form.leadSource" :placeholder="t('crmhub_nc_app', 'e.g. Website, Referral, Partner')" />
+			</div>
+
+			<div class="ci__field">
+				<label class="ci__label">{{ t('crmhub_nc_app', 'Intake form') }}</label>
+				<NcTextField v-model="form.formId" :placeholder="t('crmhub_nc_app', 'Tally form id')" />
+			</div>
+
+			<div class="ci__field">
+				<label class="ci__label">{{ t('crmhub_nc_app', 'Origination link') }}</label>
+				<NcTextField v-model="form.originationLink" :placeholder="t('crmhub_nc_app', 'https://…')" />
 			</div>
 
 			<div class="ci__field">
@@ -200,9 +223,6 @@ export default {
 	},
 
 	computed: {
-		tags() {
-			return Array.isArray(this.contact.ghTags) ? this.contact.ghTags : []
-		},
 		healthScore() {
 			if (this.contact.healthScore != null) return Math.round(this.contact.healthScore)
 			// Derive from last activity if not stored
@@ -235,6 +255,8 @@ export default {
 				pipelineStage: opt(this.stageOptions,       this.contact.pipelineStage) || null,
 				contactType:   opt(this.contactTypeOptions, this.contact.contactType)   || null,
 				leadSource:    this.contact.leadSource    || '',
+				formId:          this.contact.formId          || '',
+				originationLink: this.contact.originationLink || '',
 				organization:  this.contact.organization  || '',
 				assignedUserId: this.contact.assignedUserId || '',
 			}
@@ -253,6 +275,8 @@ export default {
 						pipelineStage:  this.form.pipelineStage?.id || this.form.pipelineStage || null,
 						contactType:    this.form.contactType?.id   || this.form.contactType   || null,
 						leadSource:     this.form.leadSource     || null,
+						formId:          this.form.formId          || null,
+						originationLink: this.form.originationLink || null,
 						organization:   this.form.organization   || null,
 						assignedUserId: this.form.assignedUserId || null,
 					}

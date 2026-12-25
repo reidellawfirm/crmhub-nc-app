@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\ReidelCrm\Controller;
 
 use OCA\ReidelCrm\Db\ActivityMapper;
+use OCA\ReidelCrm\Db\CalendarLinkMapper;
 use OCA\ReidelCrm\Db\ContactMapper;
 use OCA\ReidelCrm\Db\Project;
 use OCA\ReidelCrm\Db\ProjectMapper;
@@ -26,6 +27,7 @@ class ProjectsApiController extends Controller {
 		private IUserSession $userSession,
 		private ActivityMapper $activityMapper,
 		private ContactMapper $contactMapper,
+		private CalendarLinkMapper $calendarLinkMapper,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -116,6 +118,20 @@ class ProjectsApiController extends Controller {
 		}
 		$rows = $this->activityMapper->findByProjectId($id, min($limit, 100));
 		return new DataResponse(array_map(fn ($a) => $a->jsonSerialize(), $rows));
+	}
+
+	/** Calendar events / Nextcloud Tasks linked to this project. */
+	#[NoAdminRequired]
+	public function calendarLinks(int $id): DataResponse {
+		$p = $this->projects->find($id);
+		if ($p === null) {
+			return new DataResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
+		}
+		if (!$this->isOwnedProject($p)) {
+			return new DataResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		$rows = $this->calendarLinkMapper->findByProjectId($id);
+		return new DataResponse(array_map(fn ($l) => $l->jsonSerialize(), $rows));
 	}
 
 	/** Returns true if the current user owns (or may access) the contact that owns this project. */

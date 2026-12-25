@@ -64,68 +64,6 @@
 			</div>
 		</section>
 
-		<!-- Webhook section -->
-		<section class="rd-reports__section">
-			<h2 class="rd-reports__section-title">{{ t('crmhub_nc_app', 'Webhook Endpoints') }}</h2>
-			<p class="rd-reports__section-desc">
-				{{ t('crmhub_nc_app', 'Configure HTTPS endpoints to receive real-time CRM events. A HMAC-SHA256 signature is sent in X-CRM-Signature when a secret is set.') }}
-			</p>
-
-			<div v-if="wLoading" class="rd-loading">{{ t('crmhub_nc_app', 'Loading webhooks…') }}</div>
-
-			<div v-else class="rd-webhook-list">
-				<div v-if="webhooks.length === 0" class="rd-webhook-empty">
-					{{ t('crmhub_nc_app', 'No webhooks configured yet.') }}
-				</div>
-				<div v-for="wh in webhooks" :key="wh.id" class="rd-webhook-row">
-					<div class="rd-webhook-row__info">
-						<span class="rd-webhook-row__label">{{ wh.label || 'Webhook' }}</span>
-						<span class="rd-webhook-row__url">{{ wh.url }}</span>
-						<div class="rd-webhook-row__tags">
-							<span
-								v-for="ev in wh.events"
-								:key="ev"
-								class="rd-tag">{{ ev }}</span>
-							<span
-								class="rd-webhook-status"
-								:class="wh.isActive ? 'rd-webhook-status--active' : 'rd-webhook-status--inactive'">
-								{{ wh.isActive ? t('crmhub_nc_app', 'Active') : t('crmhub_nc_app', 'Inactive') }}
-							</span>
-						</div>
-					</div>
-					<button class="rd-webhook-row__del" :title="t('crmhub_nc_app', 'Delete')" @click="deleteWebhook(wh.id)">
-						<TrashCanOutlineIcon :size="16" />
-					</button>
-				</div>
-
-				<!-- Add webhook form -->
-				<div class="rd-webhook-add">
-					<h3 class="rd-webhook-add__title">{{ t('crmhub_nc_app', 'Add webhook') }}</h3>
-					<div class="rd-form-row">
-						<label>{{ t('crmhub_nc_app', 'Label') }}</label>
-						<input v-model="newWh.label" type="text" class="rd-input" :placeholder="t('crmhub_nc_app', 'My webhook')" />
-					</div>
-					<div class="rd-form-row">
-						<label>{{ t('crmhub_nc_app', 'HTTPS URL') }}</label>
-						<input v-model="newWh.url" type="url" class="rd-input" :placeholder="t('crmhub_nc_app', 'https://example.com/hook')" />
-					</div>
-					<div class="rd-form-row">
-						<label>{{ t('crmhub_nc_app', 'Events (comma-separated, or * for all)') }}</label>
-						<input v-model="newWh.eventsRaw" type="text" class="rd-input" :placeholder="t('crmhub_nc_app', 'contact_created,project_created')" />
-					</div>
-					<div class="rd-form-row">
-						<label>{{ t('crmhub_nc_app', 'Secret (optional)') }}</label>
-						<input v-model="newWh.secret" type="password" class="rd-input" autocomplete="off" />
-					</div>
-					<button
-						class="rd-export-btn rd-export-btn--blue"
-						:disabled="wSaving || !newWh.url"
-						@click="saveWebhook">
-						{{ wSaving ? t('crmhub_nc_app', 'Saving…') : t('crmhub_nc_app', 'Add webhook') }}
-					</button>
-				</div>
-			</div>
-		</section>
 	</div>
 </template>
 
@@ -135,8 +73,6 @@ import AccountGroupOutlineIcon from 'vue-material-design-icons/AccountGroupOutli
 import ClockOutlineIcon from 'vue-material-design-icons/ClockOutline.vue'
 import DownloadOutlineIcon from 'vue-material-design-icons/DownloadOutline.vue'
 import FolderMultipleOutlineIcon from 'vue-material-design-icons/FolderMultipleOutline.vue'
-import TrashCanOutlineIcon from 'vue-material-design-icons/TrashCanOutline.vue'
-import { showError, showSuccess } from '@nextcloud/dialogs'
 import api from '../api.js'
 
 export default {
@@ -146,18 +82,6 @@ export default {
 		ClockOutlineIcon,
 		DownloadOutlineIcon,
 		FolderMultipleOutlineIcon,
-		TrashCanOutlineIcon,
-	},
-	data() {
-		return {
-			webhooks: [],
-			wLoading: false,
-			wSaving: false,
-			newWh: { label: '', url: '', eventsRaw: '*', secret: '' },
-		}
-	},
-	mounted() {
-		this.loadWebhooks()
 	},
 	methods: {
 		t,
@@ -169,51 +93,6 @@ export default {
 		},
 		downloadActivities() {
 			window.location.href = api.export.activitiesUrl()
-		},
-		async loadWebhooks() {
-			this.wLoading = true
-			try {
-				this.webhooks = await api.webhooks.list()
-			} catch {
-				// silently skip — webhooks table may not exist yet
-			} finally {
-				this.wLoading = false
-			}
-		},
-		async saveWebhook() {
-			if (!this.newWh.url || !this.newWh.url.startsWith('https://')) {
-				showError(t('crmhub_nc_app', 'URL must start with https://'))
-				return
-			}
-			this.wSaving = true
-			try {
-				const events = this.newWh.eventsRaw
-					.split(',')
-					.map(s => s.trim())
-					.filter(Boolean)
-				const wh = await api.webhooks.create({
-					label: this.newWh.label || 'Webhook',
-					url: this.newWh.url,
-					events,
-					secret: this.newWh.secret || null,
-				})
-				this.webhooks.unshift(wh)
-				this.newWh = { label: '', url: '', eventsRaw: '*', secret: '' }
-				showSuccess(t('crmhub_nc_app', 'Webhook saved'))
-			} catch {
-				showError(t('crmhub_nc_app', 'Failed to save webhook'))
-			} finally {
-				this.wSaving = false
-			}
-		},
-		async deleteWebhook(id) {
-			try {
-				await api.webhooks.remove(id)
-				this.webhooks = this.webhooks.filter(w => w.id !== id)
-				showSuccess(t('crmhub_nc_app', 'Webhook deleted'))
-			} catch {
-				showError(t('crmhub_nc_app', 'Failed to delete webhook'))
-			}
 		},
 	},
 }
@@ -368,142 +247,5 @@ export default {
 	&--purple { background: #7c3aed; color: #fff; }
 
 	&:hover { opacity: 0.88; }
-}
-
-// ── Webhooks ─────────────────────────────────────────────────────────────────
-
-.rd-loading {
-	color: $rd-text-muted;
-	font-size: $rd-font-sm;
-}
-
-.rd-webhook-list {
-	display: flex;
-	flex-direction: column;
-	gap: $rd-space-3;
-}
-
-.rd-webhook-empty {
-	color: $rd-text-muted;
-	font-size: $rd-font-sm;
-}
-
-.rd-webhook-row {
-	display: flex;
-	align-items: center;
-	gap: $rd-space-4;
-	padding: $rd-space-3 $rd-space-4;
-	background: $rd-bg-card;
-	border: 1px solid $rd-border;
-	border-radius: $rd-radius-md;
-}
-
-.rd-webhook-row__info {
-	display: flex;
-	flex-direction: column;
-	gap: $rd-space-1;
-	flex: 1;
-	min-width: 0;
-}
-
-.rd-webhook-row__label {
-	font-size: $rd-font-sm;
-	font-weight: 600;
-	color: $rd-text;
-}
-
-.rd-webhook-row__url {
-	font-size: $rd-font-xs;
-	color: $rd-text-muted;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.rd-webhook-row__tags {
-	display: flex;
-	flex-wrap: wrap;
-	gap: $rd-space-1;
-	margin-top: 2px;
-}
-
-.rd-webhook-row__del {
-	all: unset;
-	cursor: pointer;
-	padding: $rd-space-2;
-	border-radius: $rd-radius-sm;
-	color: $rd-text-muted;
-	transition: color 100ms ease, background 100ms ease;
-
-	:deep(.material-design-icon) { display: inline-flex; }
-
-	&:hover { color: #ef4444; background: #fee2e2; }
-}
-
-.rd-webhook-status {
-	font-size: $rd-font-xs;
-	padding: 1px 8px;
-	border-radius: 999px;
-	font-weight: 600;
-
-	&--active   { background: #d1fae5; color: #059669; }
-	&--inactive { background: #fee2e2; color: #dc2626; }
-}
-
-.rd-webhook-add {
-	padding: $rd-space-4;
-	background: $rd-bg-card;
-	border: 1px solid $rd-border;
-	border-radius: $rd-radius-lg;
-	display: flex;
-	flex-direction: column;
-	gap: $rd-space-3;
-}
-
-.rd-webhook-add__title {
-	margin: 0;
-	font-size: $rd-font-md;
-	font-weight: 600;
-	color: $rd-text;
-}
-
-.rd-form-row {
-	display: flex;
-	flex-direction: column;
-	gap: $rd-space-1;
-
-	label {
-		font-size: $rd-font-xs;
-		font-weight: 600;
-		color: $rd-text-muted;
-		text-transform: uppercase;
-		letter-spacing: 0.4px;
-	}
-}
-
-.rd-input {
-	width: 100%;
-	box-sizing: border-box;
-	padding: $rd-space-2 $rd-space-3;
-	border-radius: $rd-radius-sm;
-	border: 1px solid $rd-border;
-	background: $rd-bg-page;
-	color: $rd-text;
-	font-size: $rd-font-sm;
-
-	&:focus {
-		outline: 2px solid $rd-primary;
-		outline-offset: 2px;
-	}
-}
-
-.rd-tag {
-	font-size: $rd-font-xs;
-	padding: 1px 8px;
-	border-radius: 999px;
-	background: $rd-bg-page;
-	color: $rd-text-muted;
-	text-transform: capitalize;
-	border: 1px solid $rd-border;
 }
 </style>

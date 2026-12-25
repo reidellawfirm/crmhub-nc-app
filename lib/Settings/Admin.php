@@ -21,15 +21,13 @@ class Admin implements ISettings {
 	public function getForm(): TemplateResponse {
 		$this->initialState->provideInitialState('crmhub_nc_app-config', [
 			'windmill_token_set' => $this->appConfig->getValueString(Application::APP_ID, 'windmill_token', '') !== '',
-			'gh_base_url' => $this->appConfig->getValueString(Application::APP_ID, 'gh_base_url', ''),
-			'gh_api_key_set' => $this->appConfig->getValueString(Application::APP_ID, 'gh_api_key', '') !== '',
-			'email_archive_subfolder' => $this->appConfig->getValueString(Application::APP_ID, 'email_archive_subfolder', 'Emails'),
+			'email_archive_subfolder' => $this->appConfig->getValueString(Application::APP_ID, 'email_archive_subfolder', 'Correspondence'),
 			'default_project_folder' => $this->appConfig->getValueString(Application::APP_ID, 'default_project_folder', 'CRM Projects'),
-			'onboarding_enabled' => $this->appConfig->getValueString(Application::APP_ID, 'onboarding_enabled', 'no'),
-			'onboarding_project_template' => $this->appConfig->getValueString(Application::APP_ID, 'onboarding_project_template', 'New Matter'),
-			'onboarding_project_type' => $this->appConfig->getValueString(Application::APP_ID, 'onboarding_project_type', ''),
-			'onboarding_auto_folder' => $this->appConfig->getValueString(Application::APP_ID, 'onboarding_auto_folder', 'no'),
-			'onboarding_deck_board' => $this->appConfig->getValueString(Application::APP_ID, 'onboarding_deck_board', ''),
+			'case_files_path' => $this->appConfig->getValueString(Application::APP_ID, 'case_files_path', 'Law_Firm/Case_Files'),
+			'deck_project_board_ids' => $this->appConfig->getValueString(Application::APP_ID, 'deck_project_board_ids', '22,12,13,23'),
+			'case_adoption_enabled' => $this->appConfig->getValueString(Application::APP_ID, 'case_adoption_enabled', 'no'),
+			'case_adoption_tags' => $this->appConfig->getValueString(Application::APP_ID, 'case_adoption_tags', 'Business Sale,Compliance Memo,FDD Review,Franchise Exit'),
+			'calendar_include_ids' => $this->appConfig->getValueString(Application::APP_ID, 'calendar_include_ids', ''),
 		]);
 		return new TemplateResponse(Application::APP_ID, 'adminSettings');
 	}

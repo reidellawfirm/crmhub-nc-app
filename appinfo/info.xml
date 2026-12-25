@@ -8,9 +8,9 @@
 
 It maintains a local cache of contact records linked to Nextcloud Contacts vCards, attaches projects (with their case folder in Files and their card in Deck), records a unified activity timeline, and exposes a Dashboard widget for at-a-glance review.
 
-Heavy email/funnel automation is offloaded to Windmill via a small REST surface; a Groundhogg importer keeps existing CRM contacts in sync.
+Heavy email/funnel automation is offloaded to Windmill via a small bearer-token REST surface.
 	]]></description>
-	<version>0.3.0</version>
+	<version>0.4.0</version>
 	<licence>GPL-3.0-or-later</licence>
     <author mail="schuyler@reidellawfirm.com">Schuyler "Rocky" Reidel, Reidel Law Firm</author>
 	<namespace>ReidelCrm</namespace>
@@ -33,15 +33,13 @@ Heavy email/funnel automation is offloaded to Windmill via a small REST surface;
 	</navigations>
 
 	<background-jobs>
-		<job>OCA\ReidelCrm\BackgroundJob\SyncGroundhoggJob</job>
-		<job>OCA\ReidelCrm\BackgroundJob\PurgeSyncLogJob</job>
-		<job>OCA\ReidelCrm\BackgroundJob\MailPollingJob</job>
 		<job>OCA\ReidelCrm\BackgroundJob\ActivityLogPruningJob</job>
 		<job>OCA\ReidelCrm\BackgroundJob\OverdueProjectJob</job>
-		<job>OCA\ReidelCrm\BackgroundJob\CalendarSyncJob</job>
+		<job>OCA\ReidelCrm\BackgroundJob\CaseAdoptionJob</job>
 	</background-jobs>
 	<commands>
-		<command>OCA\ReidelCrm\Command\SyncGroundhogg</command>
+		<command>OCA\ReidelCrm\Command\AdoptCases</command>
+		<command>OCA\ReidelCrm\Command\IngestCalendar</command>
 	</commands>
 	<activity>
 		<settings>

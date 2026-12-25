@@ -6,10 +6,9 @@ namespace OCA\ReidelCrm\Controller;
 
 use OCA\ReidelCrm\Db\ActivityMapper;
 use OCA\ReidelCrm\Db\ContactMapper;
+use OCA\ReidelCrm\Db\CalendarLinkMapper;
 use OCA\ReidelCrm\Db\NoteMapper;
 use OCA\ReidelCrm\Db\ProjectMapper;
-use OCA\ReidelCrm\Db\Task;
-use OCA\ReidelCrm\Db\TaskMapper;
 use OCA\ReidelCrm\Exception\ValidationException;
 use OCA\ReidelCrm\Service\ActivityService;
 use OCA\ReidelCrm\Service\ContactCacheService;
@@ -30,8 +29,8 @@ class ContactsApiController extends Controller {
 		private ContactCacheService $contacts,
 		private ProjectMapper $projectMapper,
 		private NoteMapper $noteMapper,
+		private CalendarLinkMapper $calendarLinkMapper,
 		private ActivityMapper $activityMapper,
-		private TaskMapper $taskMapper,
 		private ActivityService $activityService,
 		private IUserSession $userSession,
 	) {
@@ -251,7 +250,10 @@ class ContactsApiController extends Controller {
 			'activityCount' => count($activity),
 			'linkedFolderCount' => count(array_filter($projects, fn ($p) => !empty($p->getFolderPath()))),
 			'linkedDeckCount' => count(array_filter($projects, fn ($p) => $p->getDeckCardId() !== null)),
-			'lastContactedAt' => count($activity) ? max(array_map(fn ($a) => $a->getOccurredAt() ?? 0, $activity)) : null,
+			// Prefer the denormalised column (maintained by ActivityService) and fall
+			// back to the fetched activity rows for contacts created before V0014.
+			'lastContactedAt' => $c->getLastActivityAt()
+				?? (count($activity) ? max(array_map(fn ($a) => $a->getOccurredAt() ?? 0, $activity)) : null),
 		]);
 	}
 
@@ -334,6 +336,21 @@ class ContactsApiController extends Controller {
 	 *                         The frontend stores the highest id seen and passes it
 	 *                         on the next poll to avoid re-fetching existing rows.
 	 */
+/** Calendar events and Nextcloud Tasks for this contact and all its projects. */
+	#[NoAdminRequired]
+	public function calendarLinks(int $id): DataResponse {
+		$c = $this->contacts->find($id);
+		if ($c === null) {
+			return new DataResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
+		}
+		if (!$this->canAccess($c->getOwnerId())) {
+			return new DataResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
+		}
+		$projectIds = array_map(fn ($p) => $p->getId(), $this->projectMapper->findByContactId($id));
+		$rows = $this->calendarLinkMapper->findByContactOrProjects($id, $projectIds);
+		return new DataResponse(array_map(fn ($l) => $l->jsonSerialize(), $rows));
+	}
+
 	#[NoAdminRequired]
 	public function recent(int $limit = 50, ?int $since = null): DataResponse {
 		$userId = $this->userSession->getUser()?->getUID();
@@ -395,105 +412,6 @@ class ContactsApiController extends Controller {
 		);
 
 		return new DataResponse($entry->jsonSerialize(), Http::STATUS_CREATED);
-	}
-
-	/**
-	 * GET /api/contacts/{id}/tasks
-	 * Return open tasks for a contact (used by the Contacts panel TasksPanel).
-	 */
-	#[NoAdminRequired]
-	public function getTasks(int $id): DataResponse {
-		$c = $this->contacts->find($id);
-		if ($c === null) {
-			return new DataResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
-		}
-		if (!$this->canAccess($c->getOwnerId())) {
-			return new DataResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
-		}
-		$includeCompleted = (bool)$this->request->getParam('include_completed', false);
-		$tasks = $this->taskMapper->findByContactId($id, $includeCompleted);
-		return new DataResponse(array_map(fn ($t) => $t->jsonSerialize(), $tasks));
-	}
-
-	/**
-	 * POST /api/contacts/{id}/tasks
-	 * Create a task for a contact from the Contacts panel QuickActionsBar.
-	 */
-	#[NoAdminRequired]
-	public function createTask(int $id): DataResponse {
-		$c = $this->contacts->find($id);
-		if ($c === null) {
-			return new DataResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
-		}
-		if (!$this->canAccess($c->getOwnerId())) {
-			return new DataResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
-		}
-
-		$body  = $this->parseJsonBody();
-		$title = trim((string)($body['title'] ?? ''));
-		if ($title === '') {
-			return new DataResponse(
-				['error' => 'validation', 'message' => 'title is required'],
-				Http::STATUS_UNPROCESSABLE_ENTITY
-			);
-		}
-
-		$userId = $this->userSession->getUser()?->getUID() ?? '';
-
-		$task = new Task();
-		$task->setContactCacheId($id);
-		$task->setOwnerUserId($userId);
-		$task->setTitle($title);
-		$task->setNotes(isset($body['notes']) ? trim((string)$body['notes']) : null);
-		$task->setStatus('pending');
-		$task->setDueAt(isset($body['dueAt']) ? (int)$body['dueAt'] : null);
-		$task->setCreatedAt(time());
-
-		$created = $this->taskMapper->insert($task);
-
-		// Log activity for the task creation
-		$this->activityService->log(
-			contactCacheId: $id,
-			type:           'task_created',
-			summary:        'Task created: ' . $title,
-			metadata:       ['task_id' => $created->getId()],
-			source:         'manual',
-			occurredAt:     time(),
-		);
-
-		return new DataResponse($created->jsonSerialize(), Http::STATUS_CREATED);
-	}
-
-	/**
-	 * PUT /api/tasks/{id}
-	 * Update a task (primarily used to mark it done from the Contacts panel).
-	 */
-	#[NoAdminRequired]
-	public function updateTask(int $id): DataResponse {
-		try {
-			$task = $this->taskMapper->find($id);
-		} catch (DoesNotExistException) {
-			return new DataResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
-		}
-
-		$userId = $this->userSession->getUser()?->getUID();
-		if ($task->getOwnerUserId() !== $userId) {
-			return new DataResponse(['error' => 'forbidden'], Http::STATUS_FORBIDDEN);
-		}
-
-		$body   = $this->parseJsonBody();
-		$status = (string)($body['status'] ?? $task->getStatus());
-
-		$task->setStatus($status);
-		if ($status === 'done' && $task->getCompletedAt() === null) {
-			$task->setCompletedAt(time());
-		}
-		if (isset($body['title']))  $task->setTitle(trim((string)$body['title']));
-		if (isset($body['dueAt']))  $task->setDueAt((int)$body['dueAt'] ?: null);
-		if (isset($body['notes']))  $task->setNotes(trim((string)$body['notes']));
-
-		$updated = $this->taskMapper->update($task);
-		return new DataResponse($updated->jsonSerialize());
 	}
 
 	/**
@@ -564,8 +482,8 @@ class ContactsApiController extends Controller {
 	 * Returns true when the current session user may read or write a contact
 	 * with the given owner_id.
 	 *
-	 * Contacts with no owner (e.g. Groundhogg imports before user-ID mapping)
-	 * are accessible by any authenticated user.  Contacts owned by a different
+	 * Contacts with no owner (system-created records) are accessible by any
+	 * authenticated user.  Contacts owned by a different
 	 * NC user are forbidden (403).
 	 */
 	private function canAccess(?string $ownerId): bool {

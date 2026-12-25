@@ -11,8 +11,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setVcardUid(string $v)
  * @method string|null getVcardAddressbookUri()
  * @method void setVcardAddressbookUri(?string $v)
- * @method string getEmail()
- * @method void setEmail(string $v)
+ * @method string|null getEmail()
+ * @method void setEmail(?string $v)
  * @method string|null getFirstName()
  * @method void setFirstName(?string $v)
  * @method string|null getLastName()
@@ -29,18 +29,16 @@ use OCP\AppFramework\Db\Entity;
  * @method void setLeadSource(?string $v)
  * @method string|null getPipelineStage()
  * @method void setPipelineStage(?string $v)
- * @method int|null getGhContactId()
- * @method void setGhContactId(?int $v)
- * @method int|null getGhOptinStatus()
- * @method void setGhOptinStatus(?int $v)
- * @method string|null getGhTagsJson()
- * @method void setGhTagsJson(?string $v)
- * @method string|null getGhMetaJson()
- * @method void setGhMetaJson(?string $v)
- * @method \DateTime|null getGhDateCreated()
- * @method void setGhDateCreated(?\DateTime $v)
- * @method \DateTime|null getGhLastSynced()
- * @method void setGhLastSynced(?\DateTime $v)
+ * @method string|null getSubmissionId()
+ * @method void setSubmissionId(?string $v)
+ * @method string|null getFormId()
+ * @method void setFormId(?string $v)
+ * @method string|null getOriginationLink()
+ * @method void setOriginationLink(?string $v)
+ * @method int|null getLastActivityAt()
+ * @method void setLastActivityAt(?int $v)
+ * @method string|null getTagsJson()
+ * @method void setTagsJson(?string $v)
  * @method int getCreatedAt()
  * @method void setCreatedAt(int $v)
  * @method int getUpdatedAt()
@@ -49,7 +47,7 @@ use OCP\AppFramework\Db\Entity;
 class Contact extends Entity {
 	protected string $vcardUid = '';
 	protected ?string $vcardAddressbookUri = null;
-	protected string $email = '';
+	protected ?string $email = null;
 	protected ?string $firstName = null;
 	protected ?string $lastName = null;
 	protected ?string $phone = null;
@@ -58,12 +56,11 @@ class Contact extends Entity {
 	protected string $status = 'active';
 	protected ?string $leadSource    = null;
 	protected ?string $pipelineStage = null;
-	protected ?int $ghContactId = null;
-	protected ?int $ghOptinStatus = null;
-	protected ?string $ghTagsJson = null;
-	protected ?string $ghMetaJson = null;
-	protected ?\DateTime $ghDateCreated = null;
-	protected ?\DateTime $ghLastSynced = null;
+	protected ?string $submissionId = null;
+	protected ?string $formId = null;
+	protected ?string $originationLink = null;
+	protected ?int $lastActivityAt = null;
+	protected ?string $tagsJson = null;
 	protected int $createdAt = 0;
 	protected int $updatedAt = 0;
 
@@ -79,12 +76,11 @@ class Contact extends Entity {
 		$this->addType('status', 'string');
 		$this->addType('leadSource', 'string');
 		$this->addType('pipelineStage', 'string');
-		$this->addType('ghContactId', 'integer');
-		$this->addType('ghOptinStatus', 'integer');
-		$this->addType('ghTagsJson', 'string');
-		$this->addType('ghMetaJson', 'string');
-		$this->addType('ghDateCreated', 'datetime');
-		$this->addType('ghLastSynced', 'datetime');
+		$this->addType('submissionId', 'string');
+		$this->addType('formId', 'string');
+		$this->addType('originationLink', 'string');
+		$this->addType('lastActivityAt', 'integer');
+		$this->addType('tagsJson', 'string');
 		$this->addType('createdAt', 'integer');
 		$this->addType('updatedAt', 'integer');
 	}
@@ -103,10 +99,11 @@ class Contact extends Entity {
 			'status'        => $this->status,
 			'leadSource'    => $this->leadSource,
 			'pipelineStage' => $this->pipelineStage,
-			'ghContactId'   => $this->ghContactId,
-			'ghTags' => $this->ghTagsJson ? json_decode($this->ghTagsJson, true) : [],
-			'ghDateCreated' => $this->ghDateCreated?->format(\DateTime::ATOM),
-			'ghLastSynced' => $this->ghLastSynced?->format(\DateTime::ATOM),
+			'submissionId' => $this->submissionId,
+			'formId' => $this->formId,
+			'originationLink' => $this->originationLink,
+			'lastActivityAt' => $this->lastActivityAt,
+			'tags' => $this->tagsJson ? json_decode($this->tagsJson, true) : [],
 			'createdAt' => $this->createdAt,
 			'updatedAt' => $this->updatedAt,
 		];

@@ -16,10 +16,10 @@
 		<HeaderCard
 			:first-name="contact.firstName"
 			:last-name="contact.lastName"
-			:email="contact.email"
+			:email="contact.email || ''"
 			:phone="contact.phone"
 			:status="contact.status"
-			:fallback-name="contact.email">
+			:fallback-name="contact.email || ''">
 			<template #actions>
 				<NcButton @click="editDialog = true">
 					<template #icon><PencilOutlineIcon :size="16" /></template>
@@ -32,6 +32,14 @@
 				<NcButton type="primary" @click="newProjectDialog = true">
 					<template #icon><PlusIcon :size="16" /></template>
 					{{ t('crmhub_nc_app', 'New project') }}
+				</NcButton>
+				<NcButton @click="duplicateContact" :disabled="duplicating">
+					<template #icon><ContentDuplicateIcon :size="16" /></template>
+					{{ duplicating ? t('crmhub_nc_app', 'Duplicating…') : t('crmhub_nc_app', 'Duplicate') }}
+				</NcButton>
+				<NcButton @click="openMergeDialog">
+					<template #icon><MergeIcon :size="16" /></template>
+					{{ t('crmhub_nc_app', 'Merge') }}
 				</NcButton>
 				<NcButton @click="openDeleteDialog">
 					<template #icon><DeleteOutlineIcon :size="16" /></template>
@@ -93,6 +101,33 @@
 					<template #icon><DeleteOutlineIcon :size="16" /></template>
 					<span v-if="deleting">{{ t('crmhub_nc_app', 'Deleting…') }}</span>
 					<span v-else>{{ t('crmhub_nc_app', 'Delete permanently') }}</span>
+				</NcButton>
+			</template>
+		</NcDialog>
+
+		<!-- ── Merge confirmation dialog ───────────────────────────────── -->
+		<NcDialog v-if="mergeDialog" v-model:open="mergeDialog" :name="t('crmhub_nc_app', 'Merge this contact')">
+			<div class="rd-merge">
+				<p class="rd-merge__lead">
+					{{ t('crmhub_nc_app', 'Merge this record into another contact. Its projects, notes, activity and calendar links move to the contact you keep, and this record is deleted.') }}
+				</p>
+				<NcSelect
+					v-model="mergeTarget"
+					:options="mergeCandidates"
+					:loading="mergeLoading"
+					:placeholder="t('crmhub_nc_app', 'Select the contact to keep')"
+					label="label"
+					:clearable="false" />
+				<p v-if="mergeCandidates.length === 0 && !mergeLoading" class="rd-merge__empty">
+					{{ t('crmhub_nc_app', 'No other contacts available to merge into.') }}
+				</p>
+				<p v-if="mergeError" class="rd-field-error">{{ mergeError }}</p>
+			</div>
+			<template #actions>
+				<NcButton :disabled="merging" @click="closeMergeDialog">{{ t('crmhub_nc_app', 'Cancel') }}</NcButton>
+				<NcButton type="primary" :disabled="!mergeTarget || merging" @click="doMerge">
+					<template #icon><MergeIcon :size="16" /></template>
+					{{ merging ? t('crmhub_nc_app', 'Merging…') : t('crmhub_nc_app', 'Merge into selected') }}
 				</NcButton>
 			</template>
 		</NcDialog>
@@ -161,15 +196,18 @@
 
 <script>
 import { translate as t, translatePlural as n } from '@nextcloud/l10n'
-import { showError } from '@nextcloud/dialogs'
+import { showError, showSuccess } from '@nextcloud/dialogs'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import PencilOutlineIcon from 'vue-material-design-icons/PencilOutline.vue'
 import PlusIcon from 'vue-material-design-icons/Plus.vue'
 import NoteTextOutlineIcon from 'vue-material-design-icons/NoteTextOutline.vue'
 import FolderOutlineIcon from 'vue-material-design-icons/FolderOutline.vue'
 import DeleteOutlineIcon from 'vue-material-design-icons/DeleteOutline.vue'
+import ContentDuplicateIcon from 'vue-material-design-icons/ContentDuplicate.vue'
+import MergeIcon from 'vue-material-design-icons/Merge.vue'
 import AlertOutlineIcon from 'vue-material-design-icons/AlertOutline.vue'
 import HeaderCard from '../components/HeaderCard.vue'
 import NotesCard from '../components/NotesCard.vue'
@@ -186,10 +224,10 @@ import { bus, EVT_CONTACTS_CHANGED, EVT_ACTIVITY_CHANGED } from '../bus.js'
 export default {
 	name: 'ContactDetail',
 	components: {
-		NcButton, NcDialog, NcTextField,
+		NcButton, NcDialog, NcTextField, NcSelect,
 		HeaderCard, NotesCard, ProjectsCard, ActivityTimeline, ContactSummaryCard, ContactFilesCard, ContactDeckCard, DeckPicker, FolderPickerDialog,
 		PencilOutlineIcon, PlusIcon, NoteTextOutlineIcon, FolderOutlineIcon,
-		DeleteOutlineIcon, AlertOutlineIcon,
+		DeleteOutlineIcon, AlertOutlineIcon, ContentDuplicateIcon, MergeIcon,
 	},
 	props: { id: { type: [String, Number], required: true } },
 	data() {
@@ -206,6 +244,13 @@ export default {
 			saveApiError: '',
 			deleteDialog: false,
 			deleting: false,
+			duplicating: false,
+			mergeDialog: false,
+			mergeTarget: null,
+			mergeCandidates: [],
+			mergeLoading: false,
+			mergeError: '',
+			merging: false,
 			projectDraft: { projectName: '', projectType: '', folderNodeId: null, folderPath: '', deckBoardId: null, deckCardId: null },
 			folderPickerOpen: false,
 			contactDraft: { firstName: '', lastName: '', email: '', phone: '', organization: '', status: 'active' },
@@ -222,8 +267,8 @@ export default {
 	computed: {
 		editEmailError() {
 			const e = (this.contactDraft.email || '').trim()
-			if (!e) return this.t('crmhub_nc_app', 'Email is required.')
-			if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return this.t('crmhub_nc_app', 'Please enter a valid email address.')
+			// Optional on edit: a duplicated contact starts without an email.
+			if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return this.t('crmhub_nc_app', 'Please enter a valid email address.')
 			return ''
 		},
 		editNameError() {
@@ -245,12 +290,16 @@ export default {
 				this.contact.lastName,
 			].filter(Boolean).join(' ').trim() || this.contact.email || this.t('crmhub_nc_app', 'this contact')
 		},
-		/** True when there is a CardDAV/NC Contacts vCard linked (not Groundhogg-sourced). */
+		/** True when this contact is linked to a Nextcloud Contacts (CardDAV) address book. */
 		contactHasVcard() {
-			const uid = this.contact?.vcardUid
-			return !!uid && !uid.startsWith('gh-')
+			return !!this.contact?.vcardAddressbookUri
 		},
 		lastContactedAt() {
+			// The server keeps contact.lastActivityAt in step with the activity log,
+			// so it works even when the client only fetched a page of activity.
+			if (this.contact?.lastActivityAt) {
+				return Number(this.contact.lastActivityAt)
+			}
 			if (!this.activity.length) {
 				return null
 			}
@@ -382,6 +431,78 @@ export default {
 				this.deleting = false
 			}
 		},
+
+		// ── Duplicate ─────────────────────────────────────────────────────
+		async duplicateContact() {
+			if (this.duplicating) return
+			this.duplicating = true
+			try {
+				const copy = await api.records.duplicate(this.contact.id)
+				showSuccess(this.t('crmhub_nc_app', 'Contact duplicated'))
+				bus.emit(EVT_CONTACTS_CHANGED)
+				if (copy?.id) {
+					this.$router.push({ name: 'contact', params: { id: copy.id } })
+				}
+			} catch (err) {
+				showError(err?.response?.data?.error || this.t('crmhub_nc_app', 'Could not duplicate contact.'))
+			} finally {
+				this.duplicating = false
+			}
+		},
+
+		// ── Merge ─────────────────────────────────────────────────────────
+		async openMergeDialog() {
+			this.mergeDialog = true
+			this.mergeTarget = null
+			this.mergeError = ''
+			this.mergeLoading = true
+			try {
+				const data = await api.contacts.listPage({ limit: 200, offset: 0 })
+				const items = Array.isArray(data) ? data : (data.items ?? [])
+				this.mergeCandidates = items
+					.filter((c) => Number(c.id) !== Number(this.contact.id))
+					.map((c) => ({
+						id: c.id,
+						label: this.contactLabel(c),
+					}))
+			} catch {
+				this.mergeCandidates = []
+			} finally {
+				this.mergeLoading = false
+			}
+		},
+		closeMergeDialog() {
+			if (this.merging) return
+			this.mergeDialog = false
+			this.mergeTarget = null
+			this.mergeError = ''
+		},
+		contactLabel(c) {
+			const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
+			const org = c.organization || ''
+			const email = c.email || ''
+			const parts = [name || email || ('#' + c.id)]
+			if (org && org !== name) parts.push(org)
+			if (email && email !== name) parts.push(email)
+			return parts.join(' — ')
+		},
+		async doMerge() {
+			if (!this.mergeTarget || this.merging) return
+			this.merging = true
+			this.mergeError = ''
+			try {
+				await api.records.merge(this.contact.id, this.mergeTarget.id)
+				showSuccess(this.t('crmhub_nc_app', 'Contacts merged'))
+				this.mergeDialog = false
+				bus.emit(EVT_CONTACTS_CHANGED)
+				bus.emit(EVT_ACTIVITY_CHANGED)
+				this.$router.push({ name: 'contact', params: { id: this.mergeTarget.id } })
+			} catch (err) {
+				this.mergeError = err?.response?.data?.error || this.t('crmhub_nc_app', 'Could not merge contacts.')
+			} finally {
+				this.merging = false
+			}
+		},
 	},
 }
 </script>
@@ -460,6 +581,26 @@ export default {
 	&__final {
 		font-weight: 600;
 		color: var(--color-error, #e9322d);
+	}
+}
+
+// ── Merge dialog ─────────────────────────────────────────────────────────────
+.rd-merge {
+	display: flex;
+	flex-direction: column;
+	gap: $rd-space-3;
+	padding: $rd-space-3 $rd-space-2;
+
+	&__lead {
+		margin: 0;
+		color: var(--color-text-maxcontrast, #555);
+		line-height: 1.45;
+	}
+
+	&__empty {
+		margin: 0;
+		font-size: 0.85rem;
+		color: var(--color-text-maxcontrast, #555);
 	}
 }
 

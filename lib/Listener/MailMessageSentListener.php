@@ -12,23 +12,24 @@ use OCP\EventDispatcher\IEventListener;
 use Psr\Log\LoggerInterface;
 
 /**
- * Instantly log a CRM email-sent activity when a user sends a message via the
- * NC Mail app, eliminating the 15-minute polling lag of MailPollingJob.
+ * Logs a CRM `email_sent` activity when a user sends a message from the
+ * Nextcloud Mail app.
  *
- * Soft-dependency: this listener is only registered in Application::boot() when
- * class_exists(\OCA\Mail\Events\MessageSentEvent::class) is true, so the class
- * can reference the event directly in the type hint without an autoload failure
- * on systems without the Mail app.
+ * Event shape (OCA\Mail\Events\MessageSentEvent, Mail 3.x–6.x):
+ *   getAccount()      → OCA\Mail\Account        (getUserId(), getEmail(), getId())
+ *   getLocalMessage() → OCA\Mail\Db\LocalMessage (getSubject(), getRecipients(), getSendAt())
+ *   There is NO getMessage() and no RFC Message-ID on a local (unsent→sent) row —
+ *   Mail deletes the local row right after sending.
  *
- * Deduplication: uses ActivityMapper::hasRecentEntry() with a 60-second window.
- * MailPollingJob will also pick this up but will skip it as a duplicate.
+ * Deduplication: the Sent mailbox sync (NewMessagesSynchronized) also sees this
+ * message later. A stable dedupe key is built from account + recipients +
+ * subject + send time so the two paths cannot double-log.
+ *
+ * Soft dependency: only registered when OCA\Mail\Events\MessageSentEvent exists.
  *
  * @template-implements IEventListener<\OCA\Mail\Events\MessageSentEvent>
  */
 class MailMessageSentListener implements IEventListener {
-
-	/** Dedup window in seconds — wide enough to catch the next MailPollingJob cycle. */
-	private const LOOKBACK_SECONDS = 1200; // 20 min
 
 	public function __construct(
 		private ContactCacheService $contacts,
@@ -39,7 +40,6 @@ class MailMessageSentListener implements IEventListener {
 	}
 
 	public function handle(Event $event): void {
-		// Soft-dep guard: at runtime the class must exist and the event must match.
 		if (!class_exists(\OCA\Mail\Events\MessageSentEvent::class)) {
 			return;
 		}
@@ -49,33 +49,35 @@ class MailMessageSentListener implements IEventListener {
 
 		try {
 			$account = $event->getAccount();
-			$message = $event->getMessage();
-			// getUserId() is available on IMailAccount.
-			$userId = $account->getUserId();
+			$message = $event->getLocalMessage();
+			$userId  = (string)$account->getUserId();
 
-			// Collect all recipient addresses and match against CRM contacts.
+			$subject = is_callable([$message, 'getSubject']) ? (string)$message->getSubject() : '';
+
+			// LocalMessage::getRecipients() → Recipient[] (each has getEmail()).
 			$recipients = [];
-			foreach (['getTo', 'getCc', 'getBcc'] as $getter) {
-				if (!is_callable([$message, $getter])) {
-					continue;
-				}
-				foreach ($message->$getter() ?? [] as $addr) {
-					$email = is_string($addr) ? $addr : (is_callable([$addr, 'getEmail']) ? $addr->getEmail() : '');
-					if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
-						$recipients[] = $email;
+			if (is_callable([$message, 'getRecipients'])) {
+				foreach ((array)($message->getRecipients() ?? []) as $recipient) {
+					$email = is_object($recipient) && is_callable([$recipient, 'getEmail'])
+						? (string)$recipient->getEmail()
+						: (is_string($recipient) ? $recipient : '');
+					if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+						$recipients[] = strtolower($email);
 					}
 				}
 			}
+			if ($recipients === []) {
+				return;
+			}
 
-			$subject = is_callable([$message, 'getSubject']) ? (string)$message->getSubject() : '(no subject)';
+			$sendAt = is_callable([$message, 'getSendAt']) ? (int)($message->getSendAt() ?? 0) : 0;
 
 			foreach (array_unique($recipients) as $recipientEmail) {
 				$contact = $this->contacts->findByEmail($recipientEmail);
 				if ($contact === null) {
 					continue;
 				}
-
-				// Owner isolation.
+				// Owner isolation — only the user who owns the contact gets the activity.
 				if ($contact->getOwnerId() !== null && $contact->getOwnerId() !== $userId) {
 					continue;
 				}
@@ -83,16 +85,20 @@ class MailMessageSentListener implements IEventListener {
 				$summaryLine = sprintf(
 					'Email sent to %s — %s',
 					$recipientEmail,
-					mb_substr($subject, 0, 100),
+					mb_substr($subject !== '' ? $subject : '(no subject)', 0, 100),
 				);
 
-				// Deduplicate against both this listener and MailPollingJob output.
-				if ($this->activityMapper->hasRecentEntry(
-					null,
-					ActivityService::TYPE_EMAIL_SENT,
-					$summaryLine,
-					self::LOOKBACK_SECONDS,
-				)) {
+				// Stable key shared with the inbound-sync listener: same account,
+				// recipient, subject and minute → same key.
+				$dedupeKey = sprintf(
+					'mail-sent:%s:%s:%s:%d',
+					(string)$account->getId(),
+					sha1($recipientEmail . '|' . $subject),
+					$userId,
+					(int)floor($sendAt / 60),
+				);
+
+				if ($this->activityMapper->hasRecentEntry(null, ActivityService::TYPE_EMAIL_SENT, $summaryLine, 120)) {
 					continue;
 				}
 
@@ -106,7 +112,9 @@ class MailMessageSentListener implements IEventListener {
 						'direction'         => 'out',
 					],
 					source: 'nextcloud',
+					occurredAt: $sendAt > 0 ? $sendAt : null,
 					actorUserId: $userId,
+					dedupeKey: $dedupeKey,
 				);
 			}
 		} catch (\Throwable $e) {

@@ -56,7 +56,7 @@ class ExportApiController extends Controller {
 		foreach ($contacts as $c) {
 			fputcsv($handle, [
 				$c->getId(),
-				$c->getEmail(),
+				$c->getEmail() ?? '',
 				$c->getFirstName() ?? '',
 				$c->getLastName() ?? '',
 				$c->getOrganization() ?? '',
@@ -130,7 +130,7 @@ class ExportApiController extends Controller {
 			: $this->activityMapper->findRecentForOwner($userId, self::MAX_EXPORT_ROWS);
 
 		$handle = fopen('php://memory', 'w+');
-		fputcsv($handle, ['ID', 'Contact ID', 'Project ID', 'Type', 'Summary', 'Source', 'Thread ID', 'Occurred At']);
+		fputcsv($handle, ['ID', 'Contact ID', 'Project ID', 'Type', 'Summary', 'Source', 'Occurred At']);
 		foreach ($entries as $a) {
 			fputcsv($handle, [
 				$a->getId(),
@@ -139,7 +139,6 @@ class ExportApiController extends Controller {
 				$a->getActivityType(),
 				$a->getSummary() ?? '',
 				$a->getSource(),
-				$a->getThreadId() ?? '',
 				$a->getOccurredAt() > 0 ? date('Y-m-d H:i:s', $a->getOccurredAt()) : '',
 			]);
 		}

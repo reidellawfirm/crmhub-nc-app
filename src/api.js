@@ -45,6 +45,7 @@ export default {
 		linkVcard: (data) => withError(axios.post(url('/api/contacts/link-vcard'), data).then(r => r.data), 'Link vCard'),
 		activity: (id, limit = 20) => withError(axios.get(url(`/api/contacts/${id}/activity`), { params: { limit } }).then(r => r.data), 'Load activity'),
 		summary: (id) => withError(axios.get(url(`/api/contacts/${id}/summary`)).then(r => r.data), 'Load contact summary'),
+		calendarLinks: (id) => withError(axios.get(url(`/api/contacts/${id}/calendar`)).then(r => r.data), 'Load calendar links'),
 		byVcardUid: (vcardUid) => withError(axios.get(url('/api/contacts/by-vcard'), { params: { vcardUid } }).then(r => r.data), 'Lookup contact by vCard UID'),
 		byEmail: (email) => withError(axios.get(url('/api/contacts/by-email'), { params: { email } }).then(r => r.data), 'Lookup contact by email'),
 	},
@@ -62,6 +63,7 @@ export default {
 		update: (id, data) => withError(axios.put(url(`/api/projects/${id}`), data).then(r => r.data), 'Update project'),
 		remove: (id) => withError(axios.delete(url(`/api/projects/${id}`)).then(r => r.data), 'Delete project'),
 		activity: (id, limit = 50) => withError(axios.get(url(`/api/projects/${id}/activity`), { params: { limit } }).then(r => r.data), 'Load activity'),
+		calendarLinks: (id) => withError(axios.get(url(`/api/projects/${id}/calendar`)).then(r => r.data), 'Load calendar links'),
 	},
 	notes: {
 		forContact: (contactId) => withError(axios.get(url(`/api/contacts/${contactId}/notes`)).then(r => r.data), 'Load notes'),
@@ -95,11 +97,5 @@ export default {
 		contactsUrl: () => url('/api/export/contacts'),
 		projectsUrl: () => url('/api/export/projects'),
 		activitiesUrl: (contactId = null) => contactId ? url(`/api/export/activities?contactId=${contactId}`) : url('/api/export/activities'),
-	},
-	webhooks: {
-		list: () => withError(axios.get(url('/api/webhooks')).then(r => r.data), 'Load webhooks'),
-		create: (data) => withError(axios.post(url('/api/webhooks'), data).then(r => r.data), 'Create webhook'),
-		update: (id, data) => withError(axios.put(url(`/api/webhooks/${id}`), data).then(r => r.data), 'Update webhook'),
-		remove: (id) => withError(axios.delete(url(`/api/webhooks/${id}`)).then(r => r.data), 'Delete webhook'),
 	},
 }

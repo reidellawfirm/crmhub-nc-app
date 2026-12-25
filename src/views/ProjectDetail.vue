@@ -47,11 +47,30 @@
 				</span>
 				<span class="rd-meta-strip__value">{{ project.assignedUserId }}</span>
 			</div>
+			<div v-if="project.submissionId" class="rd-meta-strip__item">
+				<span class="rd-meta-strip__label">{{ t('crmhub_nc_app', 'Submission') }}</span>
+				<span class="rd-meta-strip__value rd-truncate" :title="project.submissionId">{{ project.submissionId }}</span>
+			</div>
+			<div v-if="project.folderName" class="rd-meta-strip__item">
+				<span class="rd-meta-strip__label">{{ t('crmhub_nc_app', 'Case no.') }}</span>
+				<span class="rd-meta-strip__value">{{ project.folderName }}</span>
+			</div>
+			<div v-if="project.intakeDate" class="rd-meta-strip__item">
+				<span class="rd-meta-strip__label">{{ t('crmhub_nc_app', 'Intake') }}</span>
+				<span class="rd-meta-strip__value">{{ project.intakeDate }}</span>
+			</div>
+			<div v-if="project.clientDocsLink" class="rd-meta-strip__item">
+				<span class="rd-meta-strip__label">{{ t('crmhub_nc_app', 'Client docs') }}</span>
+				<a class="rd-meta-strip__value rd-link" :href="project.clientDocsLink" target="_blank" rel="noopener noreferrer">
+					{{ t('crmhub_nc_app', 'Open share link') }}
+				</a>
+			</div>
 		</section>
 
 		<div class="rd-grid">
 			<div class="rd-col rd-col--left">
 				<NotesCard :notes="notes" @add-note="addNote" />
+				<CalendarTasksPanel :links="calendarLinks" />
 			</div>
 			<div class="rd-col rd-col--right">
 				<ActivityTimeline
@@ -74,16 +93,17 @@ import ViewDashboardOutlineIcon from 'vue-material-design-icons/ViewDashboardOut
 import HeaderCard from '../components/HeaderCard.vue'
 import NotesCard from '../components/NotesCard.vue'
 import ActivityTimeline from '../components/ActivityTimeline.vue'
+import CalendarTasksPanel from '../components/CalendarTasksPanel.vue'
 import api from '../api.js'
 
 export default {
 	name: 'ProjectDetail',
 	components: {
-		NcButton, HeaderCard, NotesCard, ActivityTimeline,
+		NcButton, HeaderCard, NotesCard, ActivityTimeline, CalendarTasksPanel,
 		FolderOutlineIcon, AccountOutlineIcon, ViewDashboardOutlineIcon,
 	},
 	props: { id: { type: [String, Number], required: true } },
-	data() { return { loading: true, project: null, contact: null, notes: [], activity: [] } },
+	data() { return { loading: true, project: null, contact: null, notes: [], activity: [], calendarLinks: [] } },
 	computed: {
 		contactName() {
 			if (!this.contact) return ''
@@ -98,10 +118,11 @@ export default {
 			this.loading = true
 			const pid = Number(this.id)
 			try {
-				;[this.project, this.notes, this.activity] = await Promise.all([
+				;[this.project, this.notes, this.activity, this.calendarLinks] = await Promise.all([
 					api.projects.get(pid),
 					api.notes.forProject(pid),
 					api.projects.activity(pid, 50),
+					api.projects.calendarLinks(pid).catch(() => []),
 				])
 				if (!this.project) {
 					this.$router.push({ name: 'home' })
@@ -209,6 +230,14 @@ export default {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.rd-link {
+	color: var(--color-primary-element, #0082c9);
+	text-decoration: none;
+
+	&:hover,
+	&:focus-visible { text-decoration: underline; }
 }
 
 @media (max-width: 960px) {

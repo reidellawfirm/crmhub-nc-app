@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.4.0
+- Removed the retired Groundhogg integration: client, sync service, background job, occ command, sync controller/routes, sync_log audit table and DTOs.
+- New migration Version0009 drops the six `gh_*` columns, the `reidel_cc_gh` unique index, the `reidel_sync_log` table, and purges the `gh_base_url` / `gh_api_key` app config keys.
+- Removed the Groundhogg admin settings fields and the Groundhogg labels/styles from the contact summary, CRM info panel and activity timeline.
+- Removed `TYPE_SYNC` activity constant (it was only emitted by the Groundhogg sync).
+- Contact entity / JSON payload no longer carries `ghContactId`, `ghTags`, `ghDateCreated`, `ghLastSynced`.
+- CardDAV vCard push/delete no longer special-cases `gh-` UIDs; the delete-confirmation now checks for a linked address book.
+- README updated to drop Groundhogg from the feature list and requirements.
+- **New migration Version0010** (defect fixes): `reidel_contacts_cache.email` is now nullable, `reidel_tasks.contact_cache_id` widened to BIGINT to match `reidel_contacts_cache.id`, stored project `folder_path` values have the internal `/{userId}/files` prefix stripped (V0006 targeted a non-existent table and never ran), and leftover blank emails are converted to NULL.
+- **Fixed contact merge**: reassigns `reidel_tasks` too and removes the losing record's Nextcloud Contacts vCard after the row is deleted, so CardDAV cannot resurrect the merged contact.
+- **Fixed contact delete**: cascades to `reidel_tasks` (previously orphaned) and deletes the linked vCard after the row is gone instead of before.
+- **Fixed contact duplicate**: the clone no longer copies the source email (violated the UNIQUE(email) index and threw); it starts with a NULL email until the user supplies one.
+- Contact email is optional on edit (required on create) so duplicated/emailless contacts can be saved; search suggestions and the edit form handle a missing address.
+- **New: Windmill case adoption.** A 15-minute sweep (`CaseAdoptionJob`, `occ crmhub_nc_app:adopt-cases`) reads each `Law_Firm/Case_Files/<case>/.case_meta.json`, matches the CRM contact created by the intake vCard import (by `submission_id`, then email), creates the linked project with the case folder, and attaches the Deck card whose title equals the folder name — searched on the configured client-project boards (default 22,12,13,23). Idempotent on folder node id and `submission_id`; folders whose contact has not arrived yet are retried.
+- **New migration Version0011**: `submission_id` on `reidel_contacts_cache` and `reidel_projects`, `folder_name` on `reidel_projects`, plus indexes; purges the retired `onboarding_*` app config keys.
+- **vCard parsing** now reads `X-TALLY-SUBMISSION-ID` into `submission_id` (both VObject and regex paths).
+- **Removed the generic-matter onboarding workflow**: `OnboardingService`, its `onboarding_*` admin settings and `TYPE_ONBOARDING` activity were removed, along with the implicit `onboarding_auto_folder` fallback in `ProjectService::create()`. Explicit `autoCreateFolder` requests on a project still work.
+- **New admin settings**: `case_files_path` (default `Law_Firm/Case_Files`) and `deck_project_board_ids` (default `22,12,13,23`).
+- **Case adoption is now systemtag-triggered.** New `TagAssignedListener` reacts to `OCP\SystemTag\TagAssignedEvent` when one of the client-project tags (Business Sale, Compliance Memo, FDD Review, Franchise Exit — configurable via `case_adoption_tags`) is applied to a direct child of `Case_Files` that contains `.case_meta.json`, and schedules a one-shot `AdoptCaseJob` 15 minutes later. The job retries with backoff (+30 min, +60 min) if the intake contact has not arrived yet.
+- The periodic sweep (`CaseAdoptionJob`) is now a **daily, disabled-by-default** safety net (`case_adoption_enabled`, default `no`), with an admin toggle; `occ crmhub_nc_app:adopt-cases` still runs it on demand.
+- **`.case_meta.json` write-back**: after adoption the CRM merges `crm_contact_id`, `crm_project_id`, `crm_deck_card_id` and `crm_adopted_at` into the meta file (merge, never replace) so the intake file becomes the single map of the whole case.
+- **New migration Version0012** (tag-driven columns on `reidel_projects`): `system_tag` (the client-project systemtag that triggered adoption, indexed), `form_id`, `intake_date`, `client_docs_link` — the intake metadata that previously only lived in the adoption activity payload.
+- Adoption now resolves the folder's trigger systemtag (`ISystemTagObjectMapper::getTagIdsForObjects` + `ISystemTagManager::getTagsByIds`) and uses its name as the authoritative `projectType` (meta `project` value is the fallback).
+- **Re-tagging an adopted case** updates the project's `system_tag`/`project_type` in place and logs a `tag_changed` activity (previously `TYPE_TAG_CHANGED` was defined but never emitted).
+- Project detail view now shows submission id, case number, intake date and the client docs share link.
+- **Merge and Duplicate now have UI (`ContactDetail`).**
+  - **Duplicate** button in the contact header calls `POST /api/records/{id}/duplicate` and navigates to the clone (the clone starts without an email, as the column is unique).
+  - **Merge** button opens a dialog with a searchable `NcSelect` of the other contacts; confirming calls `POST /api/records/merge`, moves projects/notes/activity/calendar links to the kept contact, deletes this record and its vCard, then navigates to the kept contact.
+  - Both buttons follow the existing header-action style; success/error toasts via `@nextcloud/dialogs`; `EVT_CONTACTS_CHANGED` / `EVT_ACTIVITY_CHANGED` are emitted so the sidebar and activity feed refresh.
+- **CRM fields now surface in the Nextcloud Contacts app (G9).**
+  - The CRM writes a managed block into the vCard `NOTE` (`[Reidel CRM Hub]` … `[/Reidel CRM Hub]`) carrying Status, Pipeline stage, Lead source, Intake form, Submission id, Origination link and the contact's projects (name — type — status). `NOTE` is a displayed + searchable property in Contacts, so the data is visible on the contact card and in contact search.
+  - `updateCardDav()` now **merges** into the existing vCard instead of overwriting it: names, email and phone update their primary value in place (extras added by Contacts/Windmill are preserved), and only the CRM-owned NOTE block is replaced — the intake note text, `CATEGORIES` and `X-TALLY-SUBMISSION-ID` written by the intake workflow survive.
+  - `parseVCard()` strips the managed block, so a CRM vCard round-trip never feeds the block back as an intake note (or as a lead source/origination value).
+  - New `ContactCacheService::refreshVCard()`; `ProjectService::create()` / `update()` call it so the Contacts app reflects new projects, renames and status changes immediately.
+  - New `buildVCard()` output is now folded at 75 octets (UTF-8 safe) per RFC 6350 — the long NOTE line no longer exceeds the vCard line limit.
+- **Calendar & Tasks are now read-only observers (Nextcloud Calendar + Tasks).**
+  - Removed the outbound side: `CalendarService` (created/updated a VEVENT for project due dates), `CalendarSyncJob`, `reidel_projects.cal_event_uid`, the `cal_error_*` config keys, and the `CalendarService` wiring in `ProjectService`/`Application`.
+  - Removed the CRM-built task feature: `reidel_tasks` table, `Task`/`TaskMapper`, the `GET/POST /api/contacts/{id}/tasks` + `PUT /api/tasks/{id}` endpoints, `TasksPanel.vue`, the QuickActionsBar Task modal, and the task cascade in contact delete/merge. (Migration drops `reidel_tasks`.)
+  - New `reidel_calendar_links` table (V0016) + `CalendarLink`/`CalendarLinkMapper`: one row per matched Nextcloud Calendar event (VEVENT) or Nextcloud Tasks task (VTODO), with start/end, LOCATION, STATUS/COMPLETED, attendees.
+  - New `CalendarObjectListener` on the public `OCP\Calendar\Events\CalendarObject{Created,Updated,Deleted}Event` (NC 32+). Nextcloud Tasks are CalDAV VTODOs, so one listener covers both. It feeds `CalendarIngestionService` — nothing writes to Calendar.
+  - Matching: VEVENT → ATTENDEE/ORGANIZER email against CRM contacts (owner-isolated), plus case-number (folder name) in SUMMARY/DESCRIPTION; VTODO → case number in SUMMARY/DESCRIPTION. If a contact has exactly one active project, the event/task is linked to it too.
+  - `occ crmhub_nc_app:ingest-calendar` backfills existing calendars/tasks; new `calendar_include_ids` admin setting restricts which CalDAV calendars are watched (blank = all).
+  - New read-only `CalendarTasksPanel.vue` on the project and contact panels, fed by `GET /api/projects/{id}/calendar` and `GET /api/contacts/{id}/calendar`. New `task` activity type + label.
+- **Mail tracking rebuilt (Nextcloud Mail 3.x–6.x API).** The CRM never sends mail; it only logs mail against contacts.
+  - **Removed `MailPollingJob`** (and its `info.xml` job entry). It called `MailManager::getAccounts()` / `getMessages()`, which do not exist in the Mail app — the `method_exists` guard made it a silent no-op.
+  - **`MailMessageSentListener` fixed** to the real `OCA\Mail\Events\MessageSentEvent` shape: `getAccount()` + `getLocalMessage()` (there is no `getMessage()`), recipients via `LocalMessage::getRecipients()`.
+  - **New `MailMessagesSynchronizedListener`** on `OCA\Mail\Events\NewMessagesSynchronized`: INBOX → `email_received` (matches the sender), Sent → `email_sent` (matches recipients); other mailboxes ignored.
+  - **Dedupe via new `reidel_activity_log.dedupe_key` (V0015)**: inbound mail is keyed by the RFC 5322 Message-ID so one message can never log twice; the Sent-mailbox copy of a message already logged on send is skipped via a 48-hour summary check. `ActivityService::log()` returns the existing row when the key is already present.
+  - Each matched mail bumps `contact.last_activity_at` (existing behaviour) and is owner-isolated.
+- **New migration Version0014** — contact fields recovered from the intake flow: `form_id` (Tally form), `origination_link` (referral URL), `last_activity_at` (indexed, backfilled from the activity log), `tags_json` (vCard CATEGORIES).
+- **vCard parsing now reads `NOTE` and `CATEGORIES`** (both VObject and regex paths). The NOTE's referral marker seeds `lead_source`, a URL in the note seeds `origination_link`, and the full NOTE is stored once as a CRM note (deduplicated). CATEGORIES populate `tags_json`.
+- `ActivityService::log()` now bumps `contact.last_activity_at` via `ContactMapper::touchLastActivity()`; the contact summary and detail view read the stored value (falling back to the activity rows for pre-V0014 contacts).
+- `Contact::update()` accepts `formId` and `originationLink`; `CaseAdoptionService` backfills `form_id` on the contact from `.case_meta.json`. The CRM info panel and summary card show the intake form, origination link and tags.
+- **Removed the retired Phase 4/5 automation surface** (all of it was dormant): `AutomationEngine`, `WebhookService`, `WebhookApiController`, the `Webhook` entity + mapper, 4 `/api/webhooks*` routes, the webhooks block in `api.js`, and the "Webhook Endpoints" section of the Reports view. New migration **Version0013** drops the `reidel_webhooks`, `reidel_automation_rules` and `reidel_audit_log` tables (none ever had a writer) and the never-written `reidel_activity_log.thread_id` column (also removed from the `ActivityEntry` entity and the activities CSV export). Deleted the unused `lib/Middleware/UnauthorizedException.php` (the middleware defines its own).
+- **Email archive subfolder default changed from `Emails` to `Correspondence`** — matches the standard case subfolder Windmill creates (and where the intake flow files correspondence). Updated in `IntegrationsController` (the actual archive write), `ConfigController`, `Settings/Admin`, and the admin UI. V0012 `postSchemaChange()` migrates any instance that still has the old `Emails` value stored.
+
 ## 0.3.0
 - Removed the bundled Hugo Preview module, its routes, listeners, frontend, and compiled assets.
 - Fixed the app navigation to open Reidel CRM Hub instead of Hugo Preview.
