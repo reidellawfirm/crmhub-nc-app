@@ -8,11 +8,9 @@ use OCA\ReidelCrm\Db\ActivityMapper;
 use OCA\ReidelCrm\Db\NoteMapper;
 use OCA\ReidelCrm\Db\Project;
 use OCA\ReidelCrm\Db\ProjectMapper;
-use OCA\ReidelCrm\Db\ContactMapper;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
-use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\IServerContainer;
 use Psr\Log\LoggerInterface;
@@ -28,8 +26,6 @@ class ProjectService {
 		private ActivityMapper $activityMapper,
 		private IDBConnection $db,
 		private IServerContainer $serverContainer,
-		private IAppConfig $appConfig,
-		private ContactMapper $contactMapper,
 		private ContactCacheService $contactCache,
 	) {
 	}
@@ -106,14 +102,6 @@ class ProjectService {
 		// stack and persist the resulting card ID on this project.
 		if ($saved->getDeckBoardId() !== null && $saved->getDeckCardId() === null) {
 			$this->createDeckCard($saved);
-		}
-
-		// Phase B1: Auto-provision a project folder in NC Files on request.
-		if (!empty($data['autoCreateFolder']) && $saved->getFolderNodeId() === null) {
-			$ownerUserId = $this->resolveContactOwner($contactId);
-			if ($ownerUserId !== null) {
-				$this->autoProvisionFolder($saved, $ownerUserId);
-			}
 		}
 
 		$this->activity->log(
@@ -377,75 +365,4 @@ class ProjectService {
 		}
 	}
 
-	/**
-	 * Phase B1: Auto-create a project folder in the owner's NC Files.
-	 *
-	 * Parent path is taken from the admin config `default_project_folder`
-	 * (default: "CRM Projects").  The folder is named after the project and
-	 * suffixed with a counter if a name collision occurs.
-	 */
-	private function autoProvisionFolder(Project $project, string $ownerId): void {
-		try {
-			$parentPath = trim(
-				$this->appConfig->getValueString('crmhub_nc_app', 'default_project_folder', 'CRM Projects'),
-			);
-			if ($parentPath === '') {
-				$parentPath = 'CRM Projects';
-			}
-			$userRoot = $this->rootFolder->getUserFolder($ownerId);
-
-			// Ensure the parent CRM folder exists.
-			if (!$userRoot->nodeExists($parentPath)) {
-				$userRoot->newFolder($parentPath);
-			}
-
-			// Build the project folder name, deduplicate if needed.
-			$folderName = $this->sanitizeFolderName($project->getProjectName());
-			$basePath   = $parentPath . '/' . $folderName;
-			$finalPath  = $basePath;
-			$counter    = 1;
-			while ($userRoot->nodeExists($finalPath)) {
-				$finalPath = $basePath . ' (' . $counter++ . ')';
-			}
-
-			$folder = $userRoot->newFolder($finalPath);
-			$project->setFolderNodeId($folder->getId());
-			$project->setFolderPath($folder->getPath());
-			$project->setUpdatedAt(time());
-			$this->mapper->update($project);
-
-			$this->activity->log(
-				contactCacheId: $project->getContactCacheId(),
-				type: ActivityService::TYPE_FOLDER_CREATED,
-				summary: sprintf('Project folder "%s" auto-created', $finalPath),
-				projectId: $project->getId(),
-				metadata: ['folder_path' => $finalPath],
-			);
-		} catch (\Throwable $e) {
-			$this->logger->warning(
-				'autoProvisionFolder failed: ' . $e->getMessage(),
-				['exception' => $e, 'project_id' => $project->getId()],
-			);
-		}
-	}
-
-	/**
-	 * Look up the NC user ID that owns the contact linked to a project.
-	 * Returns null if the contact has no owner or is not found.
-	 */
-	private function resolveContactOwner(int $contactId): ?string {
-		try {
-			return $this->contactMapper->find($contactId)->getOwnerId();
-		} catch (\Throwable) {
-			return null;
-		}
-	}
-
-	/** Strip characters that are unsafe in NC folder names. */
-	private function sanitizeFolderName(string $name): string {
-		// Replace slashes, backslashes, colons, and control characters.
-		$safe = preg_replace('/[\/\\\\:*?"<>|]/', '-', $name) ?? $name;
-		$safe = trim($safe, '. ');
-		return $safe !== '' ? $safe : 'Project';
-	}
 }

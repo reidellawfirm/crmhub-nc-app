@@ -4,6 +4,9 @@
 - **UI: app-navigation toggle no longer overlaps the page title.** `App.vue` `.rd-main` now reserves the toggle's height (`padding-block-start: var(--default-clickable-area)`), matching how Nextcloud core apps clear the floating button.
 - **UI: admin settings spacing.** New `css/admin-settings.css` gives `.reidel-admin` the same 7-grid-unit margin Nextcloud's own `.settings-section` uses, so the form clears the settings sidebar and the toggle. Registered in `templates/adminSettings.php`.
 - **Docs: removed the Hugo Preview separation section from the README** (it described the 0.3.0 split; no longer relevant).
+- **Settings: info buttons.** Every admin setting now has an info button that opens a popover explaining what it does, where it is used and its default.
+- **Settings: removed the inert `default_project_folder` field.** It only fed `ProjectService::autoProvisionFolder()`, whose sole caller was an `autoCreateFolder` flag that nothing ever sent (case folders are created by the Windmill intake flow). The auto-provision code path and the setting are gone; `Version0017…` deletes any stored value.
+- **Docs: new `docs/SETTINGS.md`** — full settings reference (including the settings not shown on the admin page), background jobs and occ commands.
 
 ## 0.4.1
 - **Fix: registration-time class_exists() poisoned Deck autoloading (issue #1).**

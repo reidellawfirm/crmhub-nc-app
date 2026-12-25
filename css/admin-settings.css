@@ -26,6 +26,38 @@
 	font-weight: 600;
 }
 
+.reidel-admin__field {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+}
+
+.reidel-admin__field > .input-field {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.reidel-admin__field > .button-vue {
+	flex: 0 0 auto;
+	margin-top: 8px;
+}
+
+/* Info popover content */
+.reidel-admin__info {
+	max-width: 380px;
+	padding: 8px 4px;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.reidel-admin__info p {
+	margin: 0 0 8px;
+}
+
+.reidel-admin__info p:last-child {
+	margin-bottom: 0;
+}
+
 .reidel-admin .status {
 	margin: 0;
 	color: var(--color-text-maxcontrast);

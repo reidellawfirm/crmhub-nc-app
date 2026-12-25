@@ -30,7 +30,6 @@ class ConfigController extends Controller {
 			'windmill_token_expires_at' => $tokenExpiresAt,
 			'windmill_token_expired' => $tokenExpiresAt > 0 && time() > $tokenExpiresAt,
 			'email_archive_subfolder' => $this->appConfig->getValueString(Application::APP_ID, 'email_archive_subfolder', 'Correspondence'),
-			'default_project_folder' => $this->appConfig->getValueString(Application::APP_ID, 'default_project_folder', 'CRM Projects'),
 			'case_files_path' => $this->appConfig->getValueString(Application::APP_ID, 'case_files_path', 'Law_Firm/Case_Files'),
 			'deck_project_board_ids' => $this->appConfig->getValueString(Application::APP_ID, 'deck_project_board_ids', '22,12,13,23'),
 			'case_adoption_enabled' => $this->appConfig->getValueString(Application::APP_ID, 'case_adoption_enabled', 'no'),
@@ -78,11 +77,7 @@ class ConfigController extends Controller {
 			$this->appConfig->setValueString(Application::APP_ID, 'email_archive_subfolder', trim($archiveSub, '/') ?: 'Correspondence');
 		}
 
-		// Folder provisioning settings
-		$defaultFolder = $this->request->getParam('default_project_folder');
-		if ($defaultFolder !== null) {
-			$this->appConfig->setValueString(Application::APP_ID, 'default_project_folder', trim($defaultFolder, '/') ?: 'CRM Projects');
-		}
+		// Case adoption folders
 		$caseFilesPath = $this->request->getParam('case_files_path');
 		if ($caseFilesPath !== null) {
 			$this->appConfig->setValueString(Application::APP_ID, 'case_files_path', trim($caseFilesPath, '/') ?: 'Law_Firm/Case_Files');
