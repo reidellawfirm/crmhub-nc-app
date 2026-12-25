@@ -1,0 +1,32 @@
+/**
+ * Admin settings layout for Reidel CRM Hub.
+ *
+ * Mirrors Nextcloud's own `.settings-section` margins (7 grid units) so the
+ * form is inset from the settings navigation and clears the floating
+ * app-navigation toggle at the top inline-start corner of the content area.
+ */
+
+.reidel-admin {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline, 4px) * 4);
+	max-width: 900px;
+	margin: calc(var(--default-grid-baseline, 4px) * 7);
+}
+
+.reidel-admin h2 {
+	margin: 0;
+	font-size: 20px;
+	font-weight: bold;
+}
+
+.reidel-admin h3 {
+	margin: calc(var(--default-grid-baseline, 4px) * 4) 0 0;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.reidel-admin .status {
+	margin: 0;
+	color: var(--color-text-maxcontrast);
+}

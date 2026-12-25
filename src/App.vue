@@ -30,5 +30,10 @@ export default {
 	background: $rd-bg-page;
 	min-height: 100%;
 	width: 100%;
+	/* Nextcloud renders the app-navigation toggle floating at the top
+	   inline-start of the app content (--app-navigation-padding inset,
+	   --default-clickable-area square). Reserve that height so the toggle
+	   does not sit on top of the page title. */
+	padding-block-start: var(--default-clickable-area, 44px);
 }
 </style>

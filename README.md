@@ -1,6 +1,6 @@
 # Reidel CRM Hub
 
-**Version:** 0.3.0
+**Version:** 0.4.2
 **Author:** Schuyler "Rocky" Reidel, Reidel Law Firm (schuyler@reidellawfirm.com)
 **License:** GPL-3.0-or-later
 
@@ -25,12 +25,6 @@ Reidel CRM Hub is a lightweight CRM for Nextcloud. It links Contacts, Files, Dec
 ## Installation
 
 Install the app archive into `apps/` or `custom_apps/`, then enable **Reidel CRM Hub** in Nextcloud Apps. The app icon opens the CRM overview at `/apps/crmhub_nc_app/`.
-
-## Hugo Preview separation
-
-Hugo Preview is no longer bundled with CRM Hub as of version 0.3.0. It is now the independent `hugopreview_nc_app` application, maintained at `https://github.com/reidellawfirm/hugopreview-nc-app`.
-
-If you use Hugo Preview, install that app before upgrading CRM Hub. Existing Hugo project configuration is not automatically migrated; back up CRM Hub's legacy `projects` application configuration key and recreate the project list in Hugo Preview. Rebuild previews from the original Nextcloud folders after installing the standalone app.
 
 ## Development
 

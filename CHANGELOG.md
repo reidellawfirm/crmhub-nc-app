@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2
+- **UI: app-navigation toggle no longer overlaps the page title.** `App.vue` `.rd-main` now reserves the toggle's height (`padding-block-start: var(--default-clickable-area)`), matching how Nextcloud core apps clear the floating button.
+- **UI: admin settings spacing.** New `css/admin-settings.css` gives `.reidel-admin` the same 7-grid-unit margin Nextcloud's own `.settings-section` uses, so the form clears the settings sidebar and the toggle. Registered in `templates/adminSettings.php`.
+- **Docs: removed the Hugo Preview separation section from the README** (it described the 0.3.0 split; no longer relevant).
+
 ## 0.4.1
 - **Fix: registration-time class_exists() poisoned Deck autoloading (issue #1).**
   - `Application::register()` called `class_exists(\OCA\Deck\Event\*::class)` before Deck had registered its PSR-4 prefix. Composer caches a failed lookup in its `missingClasses` map for the life of the PHP process, so Deck later failed to autoload `CardCreatedEvent` and threw HTTP 500 on card create/update/delete (the card was still written).
