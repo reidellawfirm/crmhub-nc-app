@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+- **Fix: registration-time class_exists() poisoned Deck autoloading (issue #1).**
+  - `Application::register()` called `class_exists(\OCA\Deck\Event\*::class)` before Deck had registered its PSR-4 prefix. Composer caches a failed lookup in its `missingClasses` map for the life of the PHP process, so Deck later failed to autoload `CardCreatedEvent` and threw HTTP 500 on card create/update/delete (the card was still written).
+  - All `class_exists()` guards around `registerEventListener()` are removed — Deck (4), DAV (3), Mail (2), Contacts (1) and the OCP ones. Registering a listener never loads the event class (the listener service is resolved only when the event fires), so the guards served no purpose; each listener still guards its own body with an instance check.
+
 ## 0.4.0
 - Removed the retired Groundhogg integration: client, sync service, background job, occ command, sync controller/routes, sync_log audit table and DTOs.
 - New migration Version0009 drops the six `gh_*` columns, the `reidel_cc_gh` unique index, the `reidel_sync_log` table, and purges the `gh_base_url` / `gh_api_key` app config keys.

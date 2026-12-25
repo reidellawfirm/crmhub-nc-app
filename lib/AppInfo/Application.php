@@ -70,67 +70,45 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(NodeWrittenEvent::class, NodeWrittenListener::class);
 		$context->registerEventListener(NodeCopiedEvent::class, NodeCopiedListener::class);
 
+		// NOTE: never call class_exists() on another app's event class inside
+		// register(). Nextcloud builds its Composer autoloader per request and
+		// Composer caches a failed lookup in its `missingClasses` map, which
+		// stays poisoned for the rest of the request — Deck would then fail to
+		// autoload CardCreatedEvent and throw a 500 (issue #1). Registering a
+		// listener never loads the event class: the listener service is
+		// resolved only when the event fires, and each listener guards its own
+		// body with instance checks.
+
 		// Share lifecycle: log when a project folder (or descendant) is shared.
-		// ShareCreatedEvent has been part of OCP since NC 18; the class_exists
-		// guard keeps the bootstrap defensive against private cores / forks.
-		if (class_exists(\OCP\Share\Events\ShareCreatedEvent::class)) {
-			$context->registerEventListener(\OCP\Share\Events\ShareCreatedEvent::class, NodeSharedListener::class);
-		}
+		$context->registerEventListener(\OCP\Share\Events\ShareCreatedEvent::class, NodeSharedListener::class);
 
 		// CardDAV events: mirror vCard lifecycle into contacts_cache
-		// Classes are referenced by string to keep DAV a soft-dependency.
-		if (class_exists(\OCA\DAV\Events\CardCreatedEvent::class)) {
-			$context->registerEventListener(\OCA\DAV\Events\CardCreatedEvent::class, CardCreatedListener::class);
-		}
-		if (class_exists(\OCA\DAV\Events\CardUpdatedEvent::class)) {
-			$context->registerEventListener(\OCA\DAV\Events\CardUpdatedEvent::class, CardUpdatedListener::class);
-		}
-		if (class_exists(\OCA\DAV\Events\CardDeletedEvent::class)) {
-			$context->registerEventListener(\OCA\DAV\Events\CardDeletedEvent::class, CardDeletedListener::class);
-		}
+		$context->registerEventListener(\OCA\DAV\Events\CardCreatedEvent::class, CardCreatedListener::class);
+		$context->registerEventListener(\OCA\DAV\Events\CardUpdatedEvent::class, CardUpdatedListener::class);
+		$context->registerEventListener(\OCA\DAV\Events\CardDeletedEvent::class, CardDeletedListener::class);
 
 		// Deck events: log card updates, handle card deletion, reverse-provision, board updates
-		if (class_exists(\OCA\Deck\Event\CardUpdatedEvent::class)) {
-			$context->registerEventListener(\OCA\Deck\Event\CardUpdatedEvent::class, DeckCardUpdatedListener::class);
-		}
-		if (class_exists(\OCA\Deck\Event\CardDeletedEvent::class)) {
-			$context->registerEventListener(\OCA\Deck\Event\CardDeletedEvent::class, DeckCardDeletedListener::class);
-		}
-		if (class_exists(\OCA\Deck\Event\CardCreatedEvent::class)) {
-			$context->registerEventListener(\OCA\Deck\Event\CardCreatedEvent::class, DeckCardCreatedListener::class);
-		}
-		if (class_exists(\OCA\Deck\Event\BoardUpdatedEvent::class)) {
-			$context->registerEventListener(\OCA\Deck\Event\BoardUpdatedEvent::class, DeckBoardUpdatedListener::class);
-		}
+		$context->registerEventListener(\OCA\Deck\Event\CardUpdatedEvent::class, DeckCardUpdatedListener::class);
+		$context->registerEventListener(\OCA\Deck\Event\CardDeletedEvent::class, DeckCardDeletedListener::class);
+		$context->registerEventListener(\OCA\Deck\Event\CardCreatedEvent::class, DeckCardCreatedListener::class);
+		$context->registerEventListener(\OCA\Deck\Event\BoardUpdatedEvent::class, DeckBoardUpdatedListener::class);
 
 		// Mail events: activity tracking (read-only — the CRM never sends mail).
 		// MessageSentEvent → instant outbound activity when the user sends from Mail.
 		// NewMessagesSynchronized → inbound activity when Mail syncs a mailbox
 		//                           (and the Sent-mailbox copy of an outbound mail).
-		if (class_exists(\OCA\Mail\Events\MessageSentEvent::class)) {
-			$context->registerEventListener(\OCA\Mail\Events\MessageSentEvent::class, MailMessageSentListener::class);
-		}
-		if (class_exists(\OCA\Mail\Events\NewMessagesSynchronized::class)) {
-			$context->registerEventListener(\OCA\Mail\Events\NewMessagesSynchronized::class, MailMessagesSynchronizedListener::class);
-		}
+		$context->registerEventListener(\OCA\Mail\Events\MessageSentEvent::class, MailMessageSentListener::class);
+		$context->registerEventListener(\OCA\Mail\Events\NewMessagesSynchronized::class, MailMessagesSynchronizedListener::class);
 
 		// Systemtag events: primary trigger for Windmill case adoption.
 		// A client-project tag on a Case_Files folder queues a delayed adopt job.
-		if (class_exists(\OCP\SystemTag\TagAssignedEvent::class)) {
-			$context->registerEventListener(\OCP\SystemTag\TagAssignedEvent::class, TagAssignedListener::class);
-		}
+		$context->registerEventListener(\OCP\SystemTag\TagAssignedEvent::class, TagAssignedListener::class);
 
 		// Calendar & Tasks (CalDAV VEVENT + VTODO) — read-only ingestion.
 		// Nextcloud Tasks items are CalDAV VTODOs, so these events cover both.
-		if (class_exists(\OCP\Calendar\Events\CalendarObjectCreatedEvent::class)) {
-			$context->registerEventListener(\OCP\Calendar\Events\CalendarObjectCreatedEvent::class, CalendarObjectListener::class);
-		}
-		if (class_exists(\OCP\Calendar\Events\CalendarObjectUpdatedEvent::class)) {
-			$context->registerEventListener(\OCP\Calendar\Events\CalendarObjectUpdatedEvent::class, CalendarObjectListener::class);
-		}
-		if (class_exists(\OCP\Calendar\Events\CalendarObjectDeletedEvent::class)) {
-			$context->registerEventListener(\OCP\Calendar\Events\CalendarObjectDeletedEvent::class, CalendarObjectListener::class);
-		}
+		$context->registerEventListener(\OCP\Calendar\Events\CalendarObjectCreatedEvent::class, CalendarObjectListener::class);
+		$context->registerEventListener(\OCP\Calendar\Events\CalendarObjectUpdatedEvent::class, CalendarObjectListener::class);
+		$context->registerEventListener(\OCP\Calendar\Events\CalendarObjectDeletedEvent::class, CalendarObjectListener::class);
 
 		// ── Contacts integration: inject CRM panel script ────────────────────
 		// BeforeTemplateRenderedEvent fires when any TemplateResponse renders.
@@ -143,9 +121,7 @@ class Application extends App implements IBootstrap {
 
 		// Legacy path: LoadContactsOcaApiEvent (not dispatched in Contacts 7.x
 		// but kept for future compatibility in case the event is re-enabled).
-		if (class_exists(\OCA\Contacts\Event\LoadContactsOcaApiEvent::class)) {
-			$context->registerEventListener(\OCA\Contacts\Event\LoadContactsOcaApiEvent::class, LoadContactsOcaApiListener::class);
-		}
+		$context->registerEventListener(\OCA\Contacts\Event\LoadContactsOcaApiEvent::class, LoadContactsOcaApiListener::class);
 	}
 
 	public function boot(IBootContext $context): void {
