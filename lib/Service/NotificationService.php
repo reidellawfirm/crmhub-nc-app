@@ -82,6 +82,33 @@ class NotificationService {
 	}
 
 	/**
+	 * One summary notification for a bulk contact import. The import itself runs
+	 * in quiet mode (no per-contact activity rows), so this is the single
+	 * notification the user gets for the whole run.
+	 */
+	public function notifyContactsImported(string $userId, int $imported, int $updated, int $duplicates): void {
+		try {
+			$notification = $this->notificationManager->createNotification();
+			$notification
+				->setApp(Application::APP_ID)
+				->setUser($userId)
+				->setDateTime(new \DateTime())
+				->setObject('contacts_import', (string)time())
+				->setSubject('contacts_imported', [
+					'imported'   => (string)$imported,
+					'updated'    => (string)$updated,
+					'duplicates' => (string)$duplicates,
+				]);
+			$this->notificationManager->notify($notification);
+		} catch (\Throwable $e) {
+			$this->logger->warning(
+				'NotificationService::notifyContactsImported failed: ' . $e->getMessage(),
+				['exception' => $e],
+			);
+		}
+	}
+
+	/**
 	 * Dismiss all pending CRM notifications for a project (e.g. on completion).
 	 * Safe to call even if no notifications are outstanding.
 	 */

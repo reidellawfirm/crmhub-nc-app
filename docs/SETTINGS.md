@@ -22,6 +22,7 @@ When you add, rename or remove a setting, update **all** of:
 | `deck_project_board_ids` | `22,12,13,23` | `Service/CaseAdoptionService` | Deck board IDs searched for the card whose title equals the case folder name. |
 | `case_adoption_tags` | `Business Sale,Compliance Memo,FDD Review,Franchise Exit` | `Listener/TagAssignedListener`, `Service/CaseAdoptionService` | Systemtag **names** that trigger case adoption. Names, not IDs — rename a tag and you must update this list. |
 | `calendar_include_ids` | *(empty = all)* | `Service/CalendarIngestionService` | CalDAV calendar IDs the read-only Calendar & Tasks ingestion follows. |
+| `contact_import_addressbook` | *(empty = all own books)* | `Service/ContactImportService` | Address-book URI the dashboard **Import contacts** action reads (usually `contacts`). Blank = every address book the user owns; shared books are never imported. |
 | `case_adoption_enabled` | `no` | `BackgroundJob/CaseAdoptionJob` | Toggles the daily fallback sweep of `case_files_path`. **The tag listener is the primary trigger and is not gated by this.** |
 
 ### Retired settings
@@ -46,6 +47,7 @@ Settable through `PUT /apps/crmhub_nc_app/config` or
 | `deck_reverse_provisioning` | `no` | `Listener/DeckCardCreatedListener` | Opt-in: creating a Deck card auto-creates a CRM project. |
 | `deck_reverse_board_id` | `0` | `Listener/DeckCardCreatedListener` | Board the reverse sync watches (0 = off). |
 | `windmill_token_expires_at` | `0` | `Middleware/WindmillAuthMiddleware` | Unix timestamp; 0 = never. Set by `POST /config/rotate-token?ttlDays=`. |
+| `contact_import_status` | `inactive` | `Service/ContactImportService` | Default status for newly imported contacts when the import dialog does not send one. |
 
 ## Background jobs (appinfo/info.xml)
 

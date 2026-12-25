@@ -27,6 +27,7 @@ class Admin implements ISettings {
 			'case_adoption_enabled' => $this->appConfig->getValueString(Application::APP_ID, 'case_adoption_enabled', 'no'),
 			'case_adoption_tags' => $this->appConfig->getValueString(Application::APP_ID, 'case_adoption_tags', 'Business Sale,Compliance Memo,FDD Review,Franchise Exit'),
 			'calendar_include_ids' => $this->appConfig->getValueString(Application::APP_ID, 'calendar_include_ids', ''),
+			'contact_import_addressbook' => $this->appConfig->getValueString(Application::APP_ID, 'contact_import_addressbook', ''),
 		]);
 		return new TemplateResponse(Application::APP_ID, 'adminSettings');
 	}

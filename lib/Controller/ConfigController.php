@@ -35,6 +35,7 @@ class ConfigController extends Controller {
 			'case_adoption_enabled' => $this->appConfig->getValueString(Application::APP_ID, 'case_adoption_enabled', 'no'),
 			'case_adoption_tags' => $this->appConfig->getValueString(Application::APP_ID, 'case_adoption_tags', 'Business Sale,Compliance Memo,FDD Review,Franchise Exit'),
 			'calendar_include_ids' => $this->appConfig->getValueString(Application::APP_ID, 'calendar_include_ids', ''),
+			'contact_import_addressbook' => $this->appConfig->getValueString(Application::APP_ID, 'contact_import_addressbook', ''),
 			// Pruning / automation settings
 			'activity_log_retention_days' => (int)$this->appConfig->getValueString(Application::APP_ID, 'activity_log_retention_days', (string)\OCA\ReidelCrm\BackgroundJob\ActivityLogPruningJob::DEFAULT_RETENTION_DAYS),
 			'overdue_threshold_days'      => (int)$this->appConfig->getValueString(Application::APP_ID, 'overdue_threshold_days', '0'),
@@ -101,6 +102,12 @@ class ConfigController extends Controller {
 		if ($calendarIds !== null) {
 			$ids = array_filter(array_map('trim', explode(',', (string)$calendarIds)), static fn ($v) => ctype_digit($v) && (int)$v > 0);
 			$this->appConfig->setValueString(Application::APP_ID, 'calendar_include_ids', implode(',', $ids));
+		}
+
+		// Contact import: address book URI to import from (blank = all own books).
+		$importBook = $this->request->getParam('contact_import_addressbook');
+		if ($importBook !== null) {
+			$this->appConfig->setValueString(Application::APP_ID, 'contact_import_addressbook', trim((string)$importBook, "/ \t\n\r\0\x0B"));
 		}
 
 		// Pruning / automation settings

@@ -56,6 +56,9 @@ const App = {
 		const caseAdoptionTags = ref(cfg.case_adoption_tags || 'Business Sale,Compliance Memo,FDD Review,Franchise Exit')
 		const calendarIncludeIds = ref(cfg.calendar_include_ids || '')
 
+		// ── Contact import ──────────────────────────────────────────────
+		const contactImportBook = ref(cfg.contact_import_addressbook || '')
+
 		const status = ref('')
 
 		async function save() {
@@ -66,6 +69,7 @@ const App = {
 				case_adoption_enabled: caseAdoptionEnabled.value ? 'yes' : 'no',
 				case_adoption_tags: caseAdoptionTags.value,
 				calendar_include_ids: calendarIncludeIds.value,
+				contact_import_addressbook: contactImportBook.value,
 			}
 			if (windmillToken.value) payload.windmill_token = windmillToken.value
 			await axios.put(generateUrl('/apps/crmhub_nc_app/config'), payload)
@@ -140,6 +144,17 @@ const App = {
 					'Limits which calendars the read-only Calendar & Tasks ingestion follows (Nextcloud Calendar events and Tasks).',
 					'Blank means every calendar of the user who owns it (including shared ones).',
 					'Useful to skip personal calendars when matching by attendee email or case number.',
+				]),
+
+			// ── Contact Import ──────────────────────────────────────────
+			h('h3', t('crmhub_nc_app', 'Contact Import')),
+			field(contactImportBook, v => (contactImportBook.value = v),
+				'Address book URI for contact import (blank = all own address books)',
+				'About the contact import address book',
+				[
+					'Which Nextcloud Contacts address book the "Import contacts" action reads. Usually the URI is "contacts" (the default personal address book).',
+					'Leave blank to import from every address book the user owns. Shared address books are never imported.',
+					'The import is idempotent — running it again only updates existing CRM records.',
 				]),
 			h('div', { class: 'reidel-admin__field' }, [
 				h(NcCheckboxRadioSwitch, {

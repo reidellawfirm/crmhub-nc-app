@@ -58,7 +58,21 @@ where the soft-dependency check belongs.
 | `ProjectService` | Project CRUD; the CRM does **not** create project folders any more (Windmill owns folder creation). |
 | `ActivityService` | Logs `reidel_activity_log` rows, bumps `contact.last_activity_at`, supports a `dedupeKey`. Activity types are constants here and must also have a label in `lib/Activity/Provider.php` and a timeline entry in `src/components/ActivityTimeline.vue`. |
 | `CalendarIngestionService` | ICS parse + matching: case number in SUMMARY/DESCRIPTION → project; ATTENDEE/ORGANIZER email → contact (owner-isolated), plus sole active project. |
+| `ContactImportService` | Bulk-imports the user's own CardDAV address books (`CardDavBackend::getUsersOwnAddressBooks` → `getCards`) through the normal `upsertFromVCard()` path in **quiet** mode. Skips vCards whose e-mail already belongs to another CRM record (global UNIQUE(email)). Idempotent by vCard UID. Used by `POST /api/contacts/import-from-contacts` (dashboard **Import contacts** button). |
 | `NotificationService`, `NoteService`, `RelationService` | Notifications, notes, project↔contact relations. |
+
+## Contact status values
+
+The UI recognises four contact statuses (`statusKey()` in `Sidebar.vue`, `HeaderCard.vue`, `Home.vue`, `ProjectsCard.vue`):
+
+| Value | Meaning | Colour |
+|---|---|---|
+| `active` | Current client / live relationship (default for new records) | green |
+| `prospect` | Lead or prospective client — no engagement yet | amber |
+| `inactive` | **Former client or industry colleague** — imported bulk contacts default here | red / grey |
+| `archived` | Closed / no longer tracked | grey |
+
+Used by the contact list filter, the sidebar dot and the header badge. Only these four values are styled; anything else falls back to `active`.
 
 ## Controllers & routes — `lib/Controller/`, `appinfo/routes.php`
 
@@ -66,6 +80,7 @@ where the soft-dependency check belongs.
 |---|---|---|
 | SPA API | `ContactsApiController`, `ProjectsApiController`, `NotesApiController`, `RelationsApiController`, `DashboardApiController`, `AnalyticsApiController`, `ExportApiController`, `RecordOpsController` | logged-in user (`NoAdminRequired`) |
 | Admin config | `ConfigController` (`GET/PUT /config`, `POST /config/rotate-token`) | admin |
+| Contact import | `ContactsApiController::importFromContacts` (`POST /api/contacts/import-from-contacts`) | logged-in user, own address books only; sends one `contacts_imported` notification |
 | Machine API | `IntegrationsController` (`POST /api/integrations/email/match`, `email/archive`, `funnel/event`) | bearer token via `Middleware/WindmillAuthMiddleware` (encrypted `windmill_token` in app config) |
 | Misc | `PageController` (app page), `DiagnosticController` | logged-in user |
 

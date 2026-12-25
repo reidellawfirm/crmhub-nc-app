@@ -10,7 +10,7 @@ It maintains a local cache of contact records linked to Nextcloud Contacts vCard
 
 Heavy email/funnel automation is offloaded to Windmill via a small bearer-token REST surface.
 	]]></description>
-	<version>0.4.2</version>
+	<version>0.5.0</version>
 	<licence>GPL-3.0-or-later</licence>
     <author mail="schuyler@reidellawfirm.com">Schuyler "Rocky" Reidel, Reidel Law Firm</author>
 	<namespace>ReidelCrm</namespace>

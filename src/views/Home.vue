@@ -14,6 +14,10 @@
 					<template #icon><RefreshIcon :size="16" /></template>
 					{{ t('crmhub_nc_app', 'Refresh') }}
 				</NcButton>
+				<NcButton :disabled="importing" @click="openImport">
+					<template #icon><DatabaseImportIcon :size="16" /></template>
+					{{ t('crmhub_nc_app', 'Import contacts') }}
+				</NcButton>
 				<NcButton type="primary" @click="openCreateContact">
 					<template #icon><PlusIcon :size="16" /></template>
 					{{ t('crmhub_nc_app', 'Add contact') }}
@@ -220,12 +224,66 @@
 
 			</div>
 		</div>
+
+		<!-- ── Import contacts ────────────────────────────────────────────── -->
+		<NcModal v-if="showImportModal" size="small" @close="closeImport">
+			<template #header>{{ t('crmhub_nc_app', 'Import contacts from Nextcloud Contacts') }}</template>
+			<div class="rd-import-body">
+				<p class="rd-import-hint">
+					{{ t('crmhub_nc_app', 'Reads your Nextcloud Contacts address book(s) and creates or updates the matching CRM records. Existing records are matched by vCard UID, so this is safe to run more than once. Contacts whose e-mail already belongs to another CRM record are skipped.') }}
+				</p>
+				<div class="rd-import-field">
+					<label class="rd-import-field__label" for="rd-import-status">
+						{{ t('crmhub_nc_app', 'Status for newly imported contacts') }}
+					</label>
+					<NcSelect
+						id="rd-import-status"
+						v-model="importStatus"
+						:options="importStatusOptions"
+						:clearable="false"
+						:searchable="false" />
+					<p class="rd-import-field__help">
+						{{ t('crmhub_nc_app', 'Applied only to contacts that do not exist in the CRM yet. Contacts already in the CRM keep their current status.') }}
+					</p>
+				</div>
+
+				<div v-if="importResult" class="rd-import-result">
+					<p><strong>{{ t('crmhub_nc_app', 'Import finished') }}</strong></p>
+					<ul>
+						<li>{{ t('crmhub_nc_app', 'Scanned:') }} {{ importResult.scanned }}</li>
+						<li>{{ t('crmhub_nc_app', 'Added:') }} {{ importResult.imported }}</li>
+						<li>{{ t('crmhub_nc_app', 'Updated:') }} {{ importResult.updated }}</li>
+						<li>{{ t('crmhub_nc_app', 'Skipped (duplicate e-mail):') }} {{ importResult.duplicates }}</li>
+						<li v-if="importResult.errors">{{ t('crmhub_nc_app', 'Errors:') }} {{ importResult.errors }}</li>
+					</ul>
+					<p v-if="importResult.addressBooks && importResult.addressBooks.length" class="rd-import-result__books">
+						{{ t('crmhub_nc_app', 'Address books:') }} {{ importResult.addressBooks.join(', ') }}
+					</p>
+					<p v-if="importResult.duplicateEmails && importResult.duplicateEmails.length" class="rd-import-result__dupes">
+						{{ t('crmhub_nc_app', 'Duplicate e-mails skipped:') }} {{ importResult.duplicateEmails.join(', ') }}
+					</p>
+				</div>
+
+				<div class="rd-import-footer">
+					<NcButton type="tertiary" :disabled="importing" @click="closeImport">
+						{{ t('crmhub_nc_app', 'Close') }}
+					</NcButton>
+					<NcButton type="primary" :disabled="importing" @click="runImport">
+						<template #icon><DatabaseImportIcon :size="16" /></template>
+						{{ importing ? t('crmhub_nc_app', 'Importing…') : t('crmhub_nc_app', 'Import contacts') }}
+					</NcButton>
+				</div>
+			</div>
+		</NcModal>
 	</div>
 </template>
 
 <script>
 import { translate as t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcModal from '@nextcloud/vue/components/NcModal'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
+import DatabaseImportIcon from 'vue-material-design-icons/DatabaseImport.vue'
 import AccountMultipleOutlineIcon from 'vue-material-design-icons/AccountMultipleOutline.vue'
 import AccountPlusOutlineIcon from 'vue-material-design-icons/AccountPlusOutline.vue'
 import ClockOutlineIcon from 'vue-material-design-icons/ClockOutline.vue'
@@ -314,15 +372,25 @@ const KpiCard = {
 export default {
 	name: 'Home',
 	components: {
-		NcButton, KpiCard,
+		NcButton, NcModal, NcSelect, KpiCard,
 		AccountMultipleOutlineIcon, AccountPlusOutlineIcon,
 		ClockOutlineIcon, FolderOpenOutlineIcon, NoteTextOutlineIcon,
-		PlusIcon, RefreshIcon, BoltIcon, FileChartOutlineIcon,
+		PlusIcon, RefreshIcon, BoltIcon, FileChartOutlineIcon, DatabaseImportIcon,
 		CardIcon, NoteIcon, FolderPlusIcon, EmailIcon, EmailSentIcon, FileIcon, FolderEditIcon,
 	},
 	data() {
 		return {
 			loading: true,
+			showImportModal: false,
+			importing: false,
+			importResult: null,
+			importStatus: { id: 'inactive', label: t('crmhub_nc_app', 'Inactive (former client / colleague)') },
+			importStatusOptions: [
+				{ id: 'inactive',  label: t('crmhub_nc_app', 'Inactive (former client / colleague)') },
+				{ id: 'archived',  label: t('crmhub_nc_app', 'Archived') },
+				{ id: 'prospect',  label: t('crmhub_nc_app', 'Prospect') },
+				{ id: 'active',    label: t('crmhub_nc_app', 'Active (current client)') },
+			],
 			kpi: { totalContacts: 0, activeProjects: 0, notesCount: 0, activitiesToday: 0 },
 			projectStatus: {},
 			recentContacts: [],
@@ -366,6 +434,30 @@ export default {
 		},
 		openCreateContact() {
 			bus.emit('crmhub_nc_app:dashboard:add_contact')
+		},
+		openImport() {
+			this.importResult = null
+			this.showImportModal = true
+		},
+		closeImport() {
+			if (this.importing) return
+			this.showImportModal = false
+		},
+		async runImport() {
+			if (this.importing) return
+			this.importing = true
+			this.importResult = null
+			try {
+				this.importResult = await api.contacts.importFromContacts({
+					status: this.importStatus?.id || 'inactive',
+				})
+				bus.emit(EVT_CONTACTS_CHANGED)
+				await this.load()
+			} catch {
+				// withError() already showed a toast for 5xx/network
+			} finally {
+				this.importing = false
+			}
 		},
 		// ── Contact helpers ───────────────────────────────────────────
 		displayName(c) {
@@ -888,5 +980,63 @@ export default {
 	flex: 1;
 	gap: $rd-space-1;
 	justify-content: center;
+}
+
+// ── Contact import dialog ──────────────────────────────────────────────────
+.rd-import-body {
+	display: flex;
+	flex-direction: column;
+	gap: $rd-space-4;
+	padding: $rd-space-5;
+}
+
+.rd-import-hint {
+	margin: 0;
+	font-size: $rd-font-sm;
+	color: $rd-text-muted;
+	line-height: 1.5;
+}
+
+.rd-import-field {
+	display: flex;
+	flex-direction: column;
+	gap: $rd-space-1;
+}
+
+.rd-import-field__label {
+	font-size: $rd-font-sm;
+	font-weight: 600;
+	color: $rd-text;
+}
+
+.rd-import-field__help {
+	margin: 0;
+	font-size: $rd-font-xs;
+	color: $rd-text-muted;
+}
+
+.rd-import-result {
+	padding: $rd-space-3 $rd-space-4;
+	border: 1px solid $rd-border;
+	border-radius: $rd-radius-md;
+	background: $rd-bg-card;
+	font-size: $rd-font-sm;
+
+	p { margin: 0 0 $rd-space-2; }
+	ul { margin: 0; padding-inline-start: $rd-space-5; }
+	li { line-height: 1.6; }
+
+	&__books, &__dupes {
+		margin-top: $rd-space-2;
+		color: $rd-text-muted;
+		font-size: $rd-font-xs;
+		word-break: break-word;
+	}
+}
+
+.rd-import-footer {
+	display: flex;
+	justify-content: flex-end;
+	gap: $rd-space-2;
 }
 </style>

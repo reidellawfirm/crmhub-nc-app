@@ -70,6 +70,17 @@ class CrmNotifier implements INotifier {
 				$notification->setLink($crmBase . '#/projects/' . $id);
 				break;
 
+			case 'contacts_imported':
+				$notification->setParsedSubject(
+					$l->t('Contact import finished: %d added, %d updated, %d skipped (duplicate email)', [
+						(int)($params['imported'] ?? 0),
+						(int)($params['updated'] ?? 0),
+						(int)($params['duplicates'] ?? 0),
+					]),
+				);
+				$notification->setLink($crmBase . '#/');
+				break;
+
 			default:
 				throw new \InvalidArgumentException(
 					'Unknown CRM notification subject: ' . $notification->getSubject(),

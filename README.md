@@ -1,6 +1,6 @@
 # Reidel CRM Hub
 
-**Version:** 0.4.2
+**Version:** 0.5.0
 **Author:** Schuyler "Rocky" Reidel, Reidel Law Firm (schuyler@reidellawfirm.com)
 **License:** GPL-3.0-or-later
 
@@ -39,6 +39,7 @@ The app ID is `crmhub_nc_app`. The public repository is `https://github.com/reid
 
 - [`docs/SETTINGS.md`](docs/SETTINGS.md) — every admin setting: where it is read, its default, which settings are retired, plus the settings that exist only through the config API. **Update it whenever a setting is added, renamed or removed.**
 - [`docs/DEVELOPING.md`](docs/DEVELOPING.md) — how the app is wired: listeners, routes, background jobs, occ commands, how case adoption works, and the conventions to follow.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — deferred / future-review items (historic mail backfill, import follow-ups).
 
 Quick map of the code:
 

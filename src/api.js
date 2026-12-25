@@ -48,6 +48,11 @@ export default {
 		calendarLinks: (id) => withError(axios.get(url(`/api/contacts/${id}/calendar`)).then(r => r.data), 'Load calendar links'),
 		byVcardUid: (vcardUid) => withError(axios.get(url('/api/contacts/by-vcard'), { params: { vcardUid } }).then(r => r.data), 'Lookup contact by vCard UID'),
 		byEmail: (email) => withError(axios.get(url('/api/contacts/by-email'), { params: { email } }).then(r => r.data), 'Lookup contact by email'),
+		/** Bulk-import the user's own Nextcloud Contacts into the CRM. */
+		importFromContacts: (payload = {}) => withError(
+			axios.post(url('/api/contacts/import-from-contacts'), payload).then(r => r.data),
+			'Import contacts',
+		),
 	},
 	activity: {
 		recent: (limit = 50, since = null) => withError(

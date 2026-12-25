@@ -36,10 +36,22 @@ class ContactCacheService {
 	 * Upsert a contact_cache row from a vCard UID + raw vCard string.
 	 * Used both by the API "Link vCard" endpoint and the CardUpdated listener.
 	 *
-	 * @param string|null $ownerUserId  NC user who should own the record (sets owner_id on INSERT).
-	 * @param string|null $actorUserId  NC user who triggered this action (for the activity log).
+	 * @param string|null $ownerUserId    NC user who should own the record (sets owner_id on INSERT).
+	 * @param string|null $actorUserId    NC user who triggered this action (for the activity log).
+	 * @param bool        $quiet          Bulk-import mode: skip the activity entry and the vCard-note
+	 *                                    copy (the caller reports one summary instead).
+	 * @param string|null $statusOnCreate Contact status to set when the row is first created
+	 *                                    (e.g. 'inactive' for bulk-imported former clients).
 	 */
-	public function upsertFromVCard(string $vcardUid, string $vcardData, ?string $addressbookUri = null, ?string $ownerUserId = null, ?string $actorUserId = null): Contact {
+	public function upsertFromVCard(
+		string $vcardUid,
+		string $vcardData,
+		?string $addressbookUri = null,
+		?string $ownerUserId = null,
+		?string $actorUserId = null,
+		bool $quiet = false,
+		?string $statusOnCreate = null,
+	): Contact {
 		$parsed = $this->parseVCard($vcardData);
 
 		$contact = $this->contactMapper->findOrNullByVcardUid($vcardUid);
@@ -51,6 +63,10 @@ class ContactCacheService {
 			// Set owner only on INSERT — do not overwrite an existing owner on update.
 			if ($ownerUserId !== null) {
 				$contact->setOwnerId($ownerUserId);
+			}
+			// Bulk import classifies imported contacts (e.g. 'inactive').
+			if ($statusOnCreate !== null && $statusOnCreate !== '') {
+				$contact->setStatus($statusOnCreate);
 			}
 		}
 		if ($addressbookUri !== null) {
@@ -95,6 +111,12 @@ class ContactCacheService {
 		$contact->setUpdatedAt(time());
 
 		$saved = $isNew ? $this->contactMapper->insert($contact) : $this->contactMapper->update($contact);
+
+		if ($quiet) {
+			// Bulk import: one summary notification goes out from the caller
+			// instead of hundreds of per-contact timeline entries.
+			return $saved;
+		}
 
 		// Keep the full intake NOTE as a CRM note (deduplicated so repeated
 		// CardUpdated events do not stack identical notes).
@@ -396,7 +418,7 @@ class ContactCacheService {
 	 *
 	 * @return array{email:string, first_name:?string, last_name:?string, phone:?string}
 	 */
-	private function parseVCard(string $vcard): array {
+	public function parseVCard(string $vcard): array {
 		$result = ['email' => '', 'first_name' => null, 'last_name' => null, 'phone' => null, 'organization' => null, 'submission_id' => null, 'note' => null, 'categories' => []];
 		if (class_exists(VObjectReader::class)) {
 			try {

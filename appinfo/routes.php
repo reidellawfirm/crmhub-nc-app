@@ -28,6 +28,7 @@ return [
 		['name' => 'contactsApi#findByVcardUid',   'url' => '/api/contacts/by-vcard',         'verb' => 'GET'],
 		['name' => 'contactsApi#linkVcard',        'url' => '/api/contacts/link-vcard',       'verb' => 'POST'],
 		['name' => 'contactsApi#listVcards',       'url' => '/api/contacts/vcards',           'verb' => 'GET'],
+		['name' => 'contactsApi#importFromContacts', 'url' => '/api/contacts/import-from-contacts', 'verb' => 'POST'],
 
 		// Contacts integration summary (by email OR vcardUid)
 		['name' => 'contactsApi#contactsIntegration', 'url' => '/api/contacts-integration/summary', 'verb' => 'GET'],

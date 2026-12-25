@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+- **Contact import.** New **Import contacts** button on the CRM dashboard bulk-imports existing Nextcloud Contacts (CardDAV) into the CRM, running the same upsert path as the CardCreated listener. Idempotent (matched by vCard UID); contacts whose e-mail already belongs to another CRM record are skipped and reported.
+- Contacts created before the app was installed never fired a CardDAV create event — this backfills them so their future e-mail traffic is tracked in the timeline (last contacted, activity feed) by the existing Mail listeners.
+- The import runs **quiet**: no per-contact activity rows; one summary Nextcloud notification is sent when it finishes.
+- New admin setting **Contact Import address book** (`contact_import_addressbook`) — restrict the import to one address-book URI (blank = all of the user's own books; shared books are never imported).
+- New API endpoint `POST /api/contacts/import-from-contacts` (logged-in user, own address books only).
+- Imported contacts default to status **inactive** (former client / colleague) — selectable in the import dialog (inactive / archived / prospect / active).
+- Contact status meanings documented in `docs/DEVELOPING.md`.
+
 ## 0.4.2
 - **UI: app-navigation toggle no longer overlaps the page title.** `App.vue` `.rd-main` now reserves the toggle's height (`padding-block-start: var(--default-clickable-area)`), matching how Nextcloud core apps clear the floating button.
 - **UI: admin settings spacing.** New `css/admin-settings.css` gives `.reidel-admin` the same 7-grid-unit margin Nextcloud's own `.settings-section` uses, so the form clears the settings sidebar and the toggle. Registered in `templates/adminSettings.php`.

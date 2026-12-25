@@ -12,6 +12,8 @@ use OCA\ReidelCrm\Db\ProjectMapper;
 use OCA\ReidelCrm\Exception\ValidationException;
 use OCA\ReidelCrm\Service\ActivityService;
 use OCA\ReidelCrm\Service\ContactCacheService;
+use OCA\ReidelCrm\Service\ContactImportService;
+use OCA\ReidelCrm\Service\NotificationService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
@@ -32,6 +34,8 @@ class ContactsApiController extends Controller {
 		private CalendarLinkMapper $calendarLinkMapper,
 		private ActivityMapper $activityMapper,
 		private ActivityService $activityService,
+		private ContactImportService $contactImport,
+		private NotificationService $notificationService,
 		private IUserSession $userSession,
 	) {
 		parent::__construct($appName, $request);
@@ -462,6 +466,48 @@ class ContactsApiController extends Controller {
 		);
 
 		return new DataResponse(['stage' => $stage, 'contact_id' => $id]);
+	}
+
+	/**
+	 * Bulk-import the current user's own Nextcloud Contacts into the CRM.
+	 *
+	 * Body (optional): { addressBook?: string, status?: 'active'|'prospect'|'archived'|'inactive' }
+	 * Idempotent — re-running updates existing rows. One bulk notification is sent.
+	 */
+	#[NoAdminRequired]
+	public function importFromContacts(): DataResponse {
+		$userId = $this->userSession->getUser()?->getUID();
+		if ($userId === null) {
+			return new DataResponse(['error' => 'not_authenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+
+		$body = $this->parseJsonBody();
+		$addressBook = trim((string)($body["addressBook"] ?? ""));
+		$status = trim((string)($body["status"] ?? ""));
+
+		$allowed = ['active', 'prospect', 'archived', 'inactive'];
+		if ($status !== '' && !in_array($status, $allowed, true)) {
+			return new DataResponse(
+				['error' => 'validation', 'field' => 'status', 'message' => 'Unknown contact status'],
+				Http::STATUS_UNPROCESSABLE_ENTITY
+			);
+		}
+
+		$stats = $this->contactImport->importForUser(
+			$userId,
+			$addressBook !== '' ? $addressBook : null,
+			$status !== '' ? $status : null,
+		);
+
+		$stats['duplicateEmails'] = array_slice($stats['duplicateEmails'], 0, 25);
+		$this->notificationService->notifyContactsImported(
+			$userId,
+			$stats['imported'],
+			$stats['updated'],
+			$stats['duplicates'],
+		);
+
+		return new DataResponse($stats);
 	}
 
 	/**
