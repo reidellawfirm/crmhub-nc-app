@@ -889,9 +889,11 @@ class ContactCacheService {
 	 */
 	private function extractOriginationLink(string $note): ?string {
 		$note = $this->normalizeIntakeText($note);
+		// NOTE: '#' delimiter — the patterns contain 'https?://' and a '/' delimiter
+		// would terminate the pattern early ("Unknown modifier '/'").
 		$patterns = [
-			'/^\s*(?:origination\s+link|link|url|website)\s*[:\-]\s*(https?://\S+)\s*$/mi',
-			'/^\s*(?:referral|referred\s+by|referrer|source|origination)\s*[:\-]\s*(https?://\S+)\s*$/mi',
+			'#^\s*(?:origination\s+link|link|url|website)\s*[:\-]\s*(https?://\S+)\s*$#mi',
+			'#^\s*(?:referral|referred\s+by|referrer|source|origination)\s*[:\-]\s*(https?://\S+)\s*$#mi',
 		];
 		foreach ($patterns as $re) {
 			if (preg_match($re, $note, $m)) {

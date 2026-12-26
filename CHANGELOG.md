@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.4
+- **Fixed `preg_match(): Unknown modifier '/'` warnings on every vCard update.** `ContactCacheService::extractOriginationLink()` used `/` as the regex delimiter for two patterns that themselves contain `https?://` — PHP ended the pattern at the first `/` after `https:` and emitted a warning on every contact save (CardUpdatedListener → upsertFromVCard → the regex). Both patterns now use the `#` delimiter.
+  - Consequence of the bug: the origination-link detection on that path silently failed, so `origination_link` was only ever filled by the fallback bare-URL regex.
+  - Swept every regex string literal in `lib/` (57 checked) with a PHP tokenizer — no other broken delimiters remain.
+
 ## 0.5.3
 - **Sidebar contact count showed the page size instead of the total.** The badge rendered `contacts.length` (page 1, capped at 50) while the dashboard showed the real count (e.g. 374). The sidebar now shows the `total` returned by `GET /api/contacts`, and keeps it updated when paging.
 - **Stable contact paging order.** `ContactMapper::search()` ordered only by `last_name`; equal-surname contacts could shuffle between pages so the sidebar's **Load more** could duplicate or skip rows. Added an `id ASC` tiebreaker.
