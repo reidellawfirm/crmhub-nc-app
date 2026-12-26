@@ -8,6 +8,7 @@ use OCA\ReidelCrm\AppInfo\Application;
 use OCA\ReidelCrm\Service\ActivityService;
 use OCP\Activity\IEvent;
 use OCP\Activity\IProvider as IActivityProvider;
+use OCP\Activity\Exceptions\UnknownActivityException;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 
@@ -48,7 +49,7 @@ class Provider implements IActivityProvider {
 
 	public function parse($language, IEvent $event, ?IEvent $previousEvent = null): IEvent {
 		if ($event->getApp() !== Application::APP_ID) {
-			throw new \InvalidArgumentException();
+			throw new UnknownActivityException();
 		}
 
 		$params  = $event->getSubjectParameters();

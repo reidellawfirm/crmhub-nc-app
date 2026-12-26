@@ -9,6 +9,7 @@ use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
 use OCP\Notification\INotification;
 use OCP\Notification\INotifier;
+use OCP\Notification\UnknownNotificationException;
 
 /**
  * Converts machine-readable CRM notification subjects into localised
@@ -39,7 +40,7 @@ class CrmNotifier implements INotifier {
 
 	public function prepare(INotification $notification, string $languageCode): INotification {
 		if ($notification->getApp() !== Application::APP_ID) {
-			throw new \InvalidArgumentException('Unsupported app: ' . $notification->getApp());
+			throw new UnknownNotificationException('Unsupported app: ' . $notification->getApp());
 		}
 
 		$l      = $this->l10nFactory->get(Application::APP_ID, $languageCode);
@@ -82,7 +83,7 @@ class CrmNotifier implements INotifier {
 				break;
 
 			default:
-				throw new \InvalidArgumentException(
+				throw new UnknownNotificationException(
 					'Unknown CRM notification subject: ' . $notification->getSubject(),
 				);
 		}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2
+- **Nextcloud 35 deprecation fixes.** `INotifier::prepare()` and `IProvider::parse()` must throw the dedicated unknown-event exceptions on NC 30+; throwing `\InvalidArgumentException` logs a deprecation and is removed in a future release.
+  - `CrmNotifier::prepare()` now throws `OCP\Notification\UnknownNotificationException` (both the wrong-app guard and the unknown-subject default).
+  - `Activity\Provider::parse()` now throws `OCP\Activity\Exceptions\UnknownActivityException` for events that are not CRM events.
+  - Both exception classes exist since Nextcloud 30 and extend `\InvalidArgumentException`, so nothing else changes.
+
 ## 0.5.1
 - **Hotfix: app could not be enabled on Nextcloud 35** — `Class "OCP\Migration\Migration" not found`.
   - `Version0017Date20261225070000` extended a non-existent base class. Every other migration extends `OCP\Migration\SimpleMigrationStep`; V0017 now does too. This was the only migration added in 0.5.0 and it blocked enabling/installing 0.5.0 (the app store enable call failed while running migrations).
