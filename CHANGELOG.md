@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+- **Hotfix: app could not be enabled on Nextcloud 35** — `Class "OCP\Migration\Migration" not found`.
+  - `Version0017Date20261225070000` extended a non-existent base class. Every other migration extends `OCP\Migration\SimpleMigrationStep`; V0017 now does too. This was the only migration added in 0.5.0 and it blocked enabling/installing 0.5.0 (the app store enable call failed while running migrations).
+  - No schema change in this release — V0017 only deletes the retired `default_project_folder` config key.
+  - Verified all 74 `OCP\*` imports in `lib/` resolve to real classes in Nextcloud 35 `lib/public`.
+
 ## 0.5.0
 - **Contact import.** New **Import contacts** button on the CRM dashboard bulk-imports existing Nextcloud Contacts (CardDAV) into the CRM, running the same upsert path as the CardCreated listener. Idempotent (matched by vCard UID); contacts whose e-mail already belongs to another CRM record are skipped and reported.
 - Contacts created before the app was installed never fired a CardDAV create event — this backfills them so their future e-mail traffic is tracked in the timeline (last contacted, activity feed) by the existing Mail listeners.

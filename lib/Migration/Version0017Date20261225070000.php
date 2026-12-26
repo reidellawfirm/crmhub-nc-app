@@ -7,8 +7,8 @@ namespace OCA\ReidelCrm\Migration;
 use Closure;
 use OCP\IAppConfig;
 use OCP\Migration\IOutput;
-use OCP\Migration\ISchemaWrapper;
-use OCP\Migration\Migration;
+use OCP\Migration\SimpleMigrationStep;
+use OCP\DB\ISchemaWrapper;
 
 /**
  * Retire the `default_project_folder` setting.
@@ -19,7 +19,7 @@ use OCP\Migration\Migration;
  * CRM). The setting was therefore inert, and both it and the provisioning
  * code path have been removed. This purges any stored value.
  */
-class Version0017Date20261225070000 extends Migration {
+class Version0017Date20261225070000 extends SimpleMigrationStep {
 
 	private const APP_ID = 'crmhub_nc_app';
 
