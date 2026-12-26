@@ -33,6 +33,23 @@
 					:placeholder="t('crmhub_nc_app', 'Search contacts…')"
 					@input="onSearch">
 			</div>
+
+			<div class="rd-sidebar__filter">
+				<label class="rd-sidebar__filter-label" for="rd-sidebar-status">
+					{{ t('crmhub_nc_app', 'Status') }}
+				</label>
+				<select
+					id="rd-sidebar-status"
+					v-model="statusFilter"
+					class="rd-sidebar__filter-select"
+					@change="onStatusChange">
+					<option value="">{{ t('crmhub_nc_app', 'All contacts') }}</option>
+					<option value="active">{{ t('crmhub_nc_app', 'Active') }}</option>
+					<option value="prospect">{{ t('crmhub_nc_app', 'Prospect') }}</option>
+					<option value="inactive">{{ t('crmhub_nc_app', 'Inactive') }}</option>
+					<option value="archived">{{ t('crmhub_nc_app', 'Archived') }}</option>
+				</select>
+			</div>
 		</div>
 
 		<ul class="rd-sidebar__list">
@@ -132,6 +149,7 @@ export default {
 	data() {
 		return {
 			query: '',
+			statusFilter: '',
 			loading: false,
 			loadingMore: false,
 			hasMore: false,
@@ -204,11 +222,16 @@ export default {
 				this.reload()
 			}, 200)
 		},
+		onStatusChange() {
+			this.page = 0
+			this.contacts = []
+			this.reload()
+		},
 		async reload() {
 			this.loading = true
 			this.page = 0
 			try {
-				const data = await api.contacts.listPage({ q: this.query, limit: 50, offset: 0 })
+				const data = await api.contacts.listPage({ q: this.query, status: this.statusFilter, limit: 50, offset: 0 })
 				this.contacts = data.items ?? []
 				this.total = data.total ?? this.contacts.length
 				this.hasMore = data.hasMore ?? false
@@ -221,7 +244,7 @@ export default {
 			this.loadingMore = true
 			try {
 				const offset = this.contacts.length
-				const data = await api.contacts.listPage({ q: this.query, limit: 50, offset })
+				const data = await api.contacts.listPage({ q: this.query, status: this.statusFilter, limit: 50, offset })
 				this.contacts = [...this.contacts, ...(data.items ?? [])]
 				if (typeof data.total === 'number') {
 					this.total = data.total
@@ -381,6 +404,37 @@ export default {
 		font-size: $rd-font-sm;
 		color: $rd-text;
 		transition: border-color 120ms ease, box-shadow 120ms ease;
+
+		&:focus {
+			outline: none;
+			border-color: $rd-primary;
+			box-shadow: 0 0 0 3px rgba(0, 130, 201, 0.15);
+		}
+	}
+}
+
+.rd-sidebar__filter {
+	display: flex;
+	align-items: center;
+	gap: $rd-space-2;
+	margin: 0 $rd-space-3 $rd-space-2;
+
+	&-label {
+		font-size: $rd-font-xs;
+		color: $rd-text-muted;
+		white-space: nowrap;
+	}
+
+	&-select {
+		flex: 1 1 auto;
+		min-width: 0;
+		padding: 5px 8px;
+		border: 1px solid $rd-border;
+		border-radius: $rd-radius-md;
+		background: var(--color-main-background, #fff);
+		font-size: $rd-font-sm;
+		color: $rd-text;
+		cursor: pointer;
 
 		&:focus {
 			outline: none;
