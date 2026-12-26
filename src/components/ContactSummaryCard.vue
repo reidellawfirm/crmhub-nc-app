@@ -114,6 +114,9 @@ export default {
 
 .rd-contact-summary__row {
 	display: grid;
+	/* Fixed label column keeps values aligned on a wide pane (desktop look
+	   unchanged). The container query below stacks the label over the value
+	   when the CRM panel is narrow (Contacts with its panes open). */
 	grid-template-columns: 160px minmax(0, 1fr);
 	gap: $rd-space-2;
 	align-items: center;
@@ -162,5 +165,22 @@ export default {
 .rd-chip--tag {
 	background: rgba(16, 185, 129, 0.12);
 	color: #047857;
+}
+
+/* ── Narrow pane (container query on the CRM panel, see CrmContactPanel) ──
+   Inside the Contacts contact-detail pane the width can drop to ~250-400px,
+   where the 160px label column leaves the value almost no room. Stack the
+   label over the value instead; the wide desktop layout is untouched. */
+@container crm-panel (max-width: 460px) {
+	.rd-contact-summary__row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 2px;
+		align-items: start;
+
+		dt {
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+	}
 }
 </style>

@@ -396,6 +396,70 @@ export default {
 	.crm-panel__grid { grid-template-columns: 1fr; }
 }
 
+/* ── Container queries: respond to the PANE width, not the viewport ──────
+   .crm-panel is a size container (container-type: inline-size above). In
+   Contacts the panel lives inside the contact-detail pane, which can be
+   ~250-400px wide even on a wide screen, so viewport media queries never
+   fire. These rules collapse the two-column grid and trim the generous
+   desktop paddings once the pane gets narrow. Wide panes keep the original
+   desktop look untouched. */
+@container crm-panel (max-width: 620px) {
+	.crm-panel__grid {
+		grid-template-columns: 1fr;
+		gap: $rd-space-3;
+		padding: 0 10px 12px;
+	}
+
+	.crm-panel__header {
+		padding: 12px 10px;
+	}
+
+	/* :deep() — the card bodies live in child components (SectionCard and the
+	   *Card components), whose own scoped styles would otherwise keep the wide
+	   16/20px paddings. .crm-panel is their ancestor, so a deep selector works. */
+	:deep(.rd-card__body) {
+		padding: 12px;
+	}
+
+	:deep(.rd-card__header) {
+		padding: 12px 14px;
+	}
+
+	.crm-panel__header-name {
+		font-size: 15px;
+	}
+}
+
+@container crm-panel (max-width: 380px) {
+	.crm-panel__header {
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 10px 8px;
+	}
+
+	.crm-panel__header-right {
+		gap: 8px;
+	}
+
+	.crm-panel__logo {
+		width: 30px;
+		height: 30px;
+		font-size: 17px;
+	}
+
+	.crm-panel__grid {
+		padding: 0 6px 10px;
+	}
+
+	:deep(.rd-card__body) {
+		padding: 10px;
+	}
+
+	:deep(.rd-card__header) {
+		padding: 10px 12px;
+	}
+}
+
 .rd-card {
 	background: var(--color-main-background, #fff);
 	border: 1px solid var(--color-border, #e5e7eb);
@@ -458,6 +522,13 @@ export default {
 	font-family: var(--font-face, system-ui, sans-serif);
 	font-size: 13px;
 	color: var(--color-main-text, #1f2937);
+	/* The panel is injected into the Contacts contact-detail pane, which can be
+	   only ~250-400px wide when Contacts' own three panes are all open while the
+	   viewport is still >960px — so viewport media queries never fire.
+	   Making this element a size container lets the rules below respond to the
+	   PANE width instead of the window width. */
+	container-type: inline-size;
+	container-name: crm-panel;
 }
 
 /* ── Header ─────────────────────────────────────────── */

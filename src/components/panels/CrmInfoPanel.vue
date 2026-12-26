@@ -310,7 +310,10 @@ export default {
 
 .ci__row {
 	display: grid;
-	grid-template-columns: 120px 1fr;
+	/* Fixed label column keeps the values aligned in a clean column on a wide
+	   pane (desktop look unchanged). In a narrow pane the container query
+	   below stacks the label over the value instead. */
+	grid-template-columns: 120px minmax(0, 1fr);
 	gap: 6px 12px;
 	align-items: start;
 	padding: 7px 0;
@@ -435,5 +438,24 @@ export default {
 	gap: 8px;
 	padding-top: 4px;
 	border-top: 1px solid var(--color-border, #f0f0f0);
+}
+
+/* ── Narrow pane (container query on the CRM panel, see CrmContactPanel) ──
+   Inside the Contacts contact-detail pane the width can drop to ~250-400px,
+   where a 120px label column crushes the value. Stack the label over the
+   value instead; the wide desktop layout (label column) is untouched. */
+@container crm-panel (max-width: 460px) {
+	.ci__row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 2px;
+		padding: 6px 0;
+
+		dt {
+			/* allow wrapping instead of overflowing which would push the row */
+			white-space: normal;
+			overflow-wrap: anywhere;
+			padding-top: 0;
+		}
+	}
 }
 </style>

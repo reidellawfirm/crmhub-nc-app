@@ -245,3 +245,27 @@
 	margin: 0 !important;
 	padding: 24px 32px 40px !important;
 }
+
+/* Reclaim the generous desktop paddings when the window is narrow (phone /
+   tablet, or Contacts with its panes open). The CRM panel itself uses
+   container queries (see CrmContactPanel.vue) because its pane can be narrow
+   even on a wide viewport; this rule is for the native Contacts markup, which
+   we cannot make a container without touching their DOM. */
+@media (max-width: 1024px) {
+	.app-content-details > .contact-details,
+	.app-content-details > .contact-details-wrapper {
+		padding: 12px 14px 28px !important;
+	}
+
+	.crm-sec__hdr {
+		padding: 10px 12px;
+	}
+
+	.crm-sec__body {
+		padding: 6px 12px 12px;
+	}
+
+	#reidel-crm-panel {
+		margin-top: 12px;
+	}
+}

@@ -4,6 +4,11 @@
 - **Sidebar contact count showed the page size instead of the total.** The badge rendered `contacts.length` (page 1, capped at 50) while the dashboard showed the real count (e.g. 374). The sidebar now shows the `total` returned by `GET /api/contacts`, and keeps it updated when paging.
 - **Stable contact paging order.** `ContactMapper::search()` ordered only by `last_name`; equal-surname contacts could shuffle between pages so the sidebar's **Load more** could duplicate or skip rows. Added an `id ASC` tiebreaker.
 - **Status filter in the sidebar.** A Status select (All contacts / Active / Prospect / Inactive / Archived) sits under the sidebar search box. Changing it re-queries `GET /api/contacts?status=…` from page 1, and the header count shows the filtered total. Combines with the search box.
+- **Readable CRM panel inside the Nextcloud Contacts app on narrow panes.** When Contacts' navigation + contact list + detail panes are all open, the detail pane is only ~250–400 px wide while the viewport stays >960 px — so the panel's viewport breakpoints never fired and the two-column grid + fixed 120/160 px label columns squeezed the data.
+  - `.crm-panel` is now a CSS **size container** (`container-type: inline-size`) and the panel uses `@container crm-panel` rules: at ≤620 px the grid collapses to one column and card/header paddings are trimmed; at ≤380 px the header wraps and the logo shrinks.
+  - `CrmInfoPanel` and `ContactSummaryCard` stack their label-over-value rows at ≤460 px (labels wrap instead of clipping); the aligned label column is kept on wide panes so the desktop look is unchanged.
+  - Native Contacts details and the injected section paddings are trimmed at ≤1024 px viewports.
+  - Child card bodies/headers are reached with `:deep()` inside the container rules.
 
 ## 0.5.2
 - **Nextcloud 35 deprecation fixes.** `INotifier::prepare()` and `IProvider::parse()` must throw the dedicated unknown-event exceptions on NC 30+; throwing `\InvalidArgumentException` logs a deprecation and is removed in a future release.
