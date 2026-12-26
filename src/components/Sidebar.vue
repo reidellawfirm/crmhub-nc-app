@@ -15,7 +15,7 @@
 			<div class="rd-sidebar__section-head">
 				<AccountMultipleOutlineIcon :size="16" />
 				<span class="rd-sidebar__section-title">{{ t('crmhub_nc_app', 'Contacts') }}</span>
-				<span class="rd-sidebar__section-count">{{ contacts.length }}</span>
+				<span class="rd-sidebar__section-count">{{ total }}</span>
 				<button
 					class="rd-sidebar__add"
 					:title="t('crmhub_nc_app', 'New contact')"
@@ -135,6 +135,7 @@ export default {
 			loading: false,
 			loadingMore: false,
 			hasMore: false,
+			total: 0,
 			page: 0,
 			contacts: [],
 			createDialog: false,
@@ -209,6 +210,7 @@ export default {
 			try {
 				const data = await api.contacts.listPage({ q: this.query, limit: 50, offset: 0 })
 				this.contacts = data.items ?? []
+				this.total = data.total ?? this.contacts.length
 				this.hasMore = data.hasMore ?? false
 			} finally {
 				this.loading = false
@@ -221,6 +223,9 @@ export default {
 				const offset = this.contacts.length
 				const data = await api.contacts.listPage({ q: this.query, limit: 50, offset })
 				this.contacts = [...this.contacts, ...(data.items ?? [])]
+				if (typeof data.total === 'number') {
+					this.total = data.total
+				}
 				this.hasMore = data.hasMore ?? false
 			} finally {
 				this.loadingMore = false

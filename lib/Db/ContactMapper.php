@@ -112,7 +112,12 @@ class ContactMapper extends QBMapper {
 	 */
 	public function search(?string $query = null, ?string $status = null, int $limit = 100, int $offset = 0, ?string $ownerId = null): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('*')->from($this->getTableName())->orderBy('last_name', 'ASC');
+		// Stable ordering: last_name alone can shuffle equal-surname rows between
+		// pages (no defined order for ties), which would make the sidebar's "Load
+		// more" paging duplicate or skip contacts. id is unique and immutable.
+		$qb->select('*')->from($this->getTableName())
+			->orderBy('last_name', 'ASC')
+			->addOrderBy('id', 'ASC');
 		if ($query !== null && $query !== '') {
 			$like = '%' . $this->db->escapeLikeParameter($query) . '%';
 			$qb->andWhere($qb->expr()->orX(

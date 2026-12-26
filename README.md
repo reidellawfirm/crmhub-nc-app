@@ -1,6 +1,6 @@
 # Reidel CRM Hub
 
-**Version:** 0.5.2
+**Version:** 0.5.3
 **Author:** Schuyler "Rocky" Reidel, Reidel Law Firm (schuyler@reidellawfirm.com)
 **License:** GPL-3.0-or-later
 
