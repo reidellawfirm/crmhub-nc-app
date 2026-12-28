@@ -10,7 +10,7 @@ It maintains a local cache of contact records linked to Nextcloud Contacts vCard
 
 Heavy email/funnel automation is offloaded to Windmill via a small bearer-token REST surface.
 	]]></description>
-	<version>0.5.5</version>
+	<version>0.5.6</version>
 	<licence>GPL-3.0-or-later</licence>
     <author mail="schuyler@reidellawfirm.com">Schuyler "Rocky" Reidel, Reidel Law Firm</author>
 	<namespace>ReidelCrm</namespace>
@@ -19,8 +19,8 @@ Heavy email/funnel automation is offloaded to Windmill via a small bearer-token 
 	<website>https://github.com/reidellawfirm/crmhub-nc-app</website>
 	<bugs>https://github.com/reidellawfirm/crmhub-nc-app/issues</bugs>
     <repository type="git">https://github.com/reidellawfirm/crmhub-nc-app</repository>
-	<screenshot small-thumbnail="https://raw.githubusercontent.com/reidellawfirm/crmhub-nc-app/v0.5.5/screenshots/01-crm-overview-small.png">https://raw.githubusercontent.com/reidellawfirm/crmhub-nc-app/v0.5.5/screenshots/01-crm-overview.png</screenshot>
-	<screenshot small-thumbnail="https://raw.githubusercontent.com/reidellawfirm/crmhub-nc-app/v0.5.5/screenshots/02-activity-timeline-small.png">https://raw.githubusercontent.com/reidellawfirm/crmhub-nc-app/v0.5.5/screenshots/02-activity-timeline.png</screenshot>
+	<screenshot small-thumbnail="https://raw.githubusercontent.com/reidellawfirm/crmhub-nc-app/v0.5.6/screenshots/01-crm-overview-small.png">https://raw.githubusercontent.com/reidellawfirm/crmhub-nc-app/v0.5.6/screenshots/01-crm-overview.png</screenshot>
+	<screenshot small-thumbnail="https://raw.githubusercontent.com/reidellawfirm/crmhub-nc-app/v0.5.6/screenshots/02-activity-timeline-small.png">https://raw.githubusercontent.com/reidellawfirm/crmhub-nc-app/v0.5.6/screenshots/02-activity-timeline.png</screenshot>
 	<dependencies>
 		<nextcloud min-version="34" max-version="35"/>
 		<php min-version="8.1"/>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.6
+- **Fixed the “Recent client activity” Dashboard widget spinning forever.** Nextcloud 34/35 only renders API widgets that implement `OCP\Dashboard\IAPIWidgetV2` (its front-end checks `item_api_versions.includes(2)` and calls `/api/v2/widget-items`). The widget implemented only the legacy v1 `IAPIWidget`, so the dashboard fell back to the script-widget path — and the app's `src/dashboard.js` is an empty stub, so the panel stayed loading indefinitely.
+- `CrmActivityWidget` now implements `IAPIWidgetV2` as well as `IAPIWidget`; `getItemsV2()` returns the same activity items wrapped in `WidgetItems` (with “No recent client activity” as the empty-content message).
+- Screenshot URLs in `info.xml` retargeted to the `v0.5.6` tag.
+
 ## 0.5.5
 - **App Store screenshots added** — CRM Overview (dashboard) and Activity timeline, in dark mode.
 - `appinfo/info.xml` now declares the two `<screenshot>` entries (with 480px small-thumbnails) pointing at `screenshots/` in this repo, so the Nextcloud App Store listing shows previews.

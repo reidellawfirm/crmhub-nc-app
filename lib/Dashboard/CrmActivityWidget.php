@@ -9,12 +9,14 @@ use OCA\ReidelCrm\Db\ActivityMapper;
 use OCA\ReidelCrm\Db\ContactMapper;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Dashboard\IAPIWidget;
+use OCP\Dashboard\IAPIWidgetV2;
 use OCP\Dashboard\IIconWidget;
 use OCP\Dashboard\Model\WidgetItem;
+use OCP\Dashboard\Model\WidgetItems;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 
-class CrmActivityWidget implements IAPIWidget, IIconWidget {
+class CrmActivityWidget implements IAPIWidget, IAPIWidgetV2, IIconWidget {
 
 	public function __construct(
 		private IL10N $l10n,
@@ -89,5 +91,20 @@ class CrmActivityWidget implements IAPIWidget, IIconWidget {
 			);
 		}
 		return $items;
+	}
+
+	/**
+	 * Nextcloud 34/35 dashboard front-end only renders API widgets that implement
+	 * IAPIWidgetV2 (it checks `item_api_versions.includes(2)` and calls
+	 * /api/v2/widget-items). Implementing only the v1 IAPIWidget made the widget
+	 * fall back to the legacy script path, which our (empty) dashboard.js stub
+	 * never mounts — the panel showed a spinner forever.
+	 */
+	public function getItemsV2(string $userId, ?string $since = null, int $limit = 7): WidgetItems {
+		$items = $this->getItems($userId, $since, $limit);
+		return new WidgetItems(
+			$items,
+			$items === [] ? $this->l10n->t('No recent client activity') : '',
+		);
 	}
 }
