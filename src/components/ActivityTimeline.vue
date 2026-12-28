@@ -10,7 +10,12 @@
 		</EmptyState>
 
 		<ol v-else class="rd-timeline">
-			<li v-for="entry in entries" :key="entry.id" class="rd-timeline__item">
+			<li
+				v-for="entry in entries"
+				:key="entry.id"
+				class="rd-timeline__item"
+				:class="{ 'rd-timeline__item--clickable': !!(linkTarget(entry) || rowLinks(entry).length) }"
+				@click="openEntry(entry)">
 				<div class="rd-timeline__rail">
 					<div class="rd-timeline__dot" :class="`rd-timeline__dot--${typeKey(entry.activityType)}`">
 						<component :is="iconFor(entry.activityType)" :size="16" />
@@ -31,6 +36,17 @@
 						<span v-if="showContact && entry.contactCacheId" class="rd-timeline__sub">
 						· {{ entry.contactName || ('contact #' + entry.contactCacheId) }}
 						</span>
+						<a
+							v-for="link in rowLinks(entry)"
+							:key="link.key"
+							:href="link.href"
+							target="_blank"
+							rel="noreferrer"
+							class="rd-timeline__link"
+							:title="t('crmhub_nc_app', link.label)"
+							@click.stop>
+							{{ t('crmhub_nc_app', link.short) }}
+						</a>
 					</div>
 				</div>
 			</li>
@@ -59,6 +75,7 @@ import TagOutlineIcon from 'vue-material-design-icons/TagOutline.vue'
 import FilterOutlineIcon from 'vue-material-design-icons/FilterOutline.vue'
 import SectionCard from './SectionCard.vue'
 import EmptyState from './EmptyState.vue'
+import { primaryTarget, externalTargets } from '../activityLinks.js'
 
 const TYPE_MAP = {
 	note_added: { label: 'Note added', icon: NoteTextOutlineIcon, key: 'note' },
@@ -97,6 +114,15 @@ export default {
 	},
 	methods: {
 		t,
+		/** Primary CRM destination for a row (project when present, else contact). */
+		linkTarget(entry) { return primaryTarget(entry) },
+		/** Type-specific "open elsewhere" links (Mail / Files / Deck). */
+		rowLinks(entry) { return externalTargets(entry) },
+		/** Clicking a row navigates to its CRM record. */
+		openEntry(entry) {
+			const target = this.linkTarget(entry)
+			if (target) this.$router.push(target)
+		},
 		typeKey(type) { return (TYPE_MAP[type] && TYPE_MAP[type].key) || 'default' },
 		iconFor(type) { return (TYPE_MAP[type] && TYPE_MAP[type].icon) || ClockOutlineIcon },
 		labelFor(type) {
@@ -223,6 +249,38 @@ export default {
 	&__sub {
 		font-size: $rd-font-xs;
 		color: $rd-text-muted;
+	}
+
+	&__item--clickable {
+		cursor: pointer;
+
+		.rd-timeline__title { }
+
+		&:hover {
+			background: var(--color-background-hover, #f5f5f5);
+			border-radius: $rd-radius-md;
+
+			.rd-timeline__title { text-decoration: underline; }
+		}
+	}
+
+	&__link {
+		font-size: $rd-font-xs;
+		font-weight: 600;
+		color: $rd-primary;
+		text-decoration: none;
+		padding: 1px 6px;
+		border: 1px solid $rd-border;
+		border-radius: $rd-radius-sm;
+		white-space: nowrap;
+		background: $rd-bg-card;
+
+		&:hover,
+		&:focus-visible {
+			background: $rd-primary-soft;
+			border-color: $rd-primary;
+			text-decoration: none;
+		}
 	}
 }
 

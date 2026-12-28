@@ -150,6 +150,38 @@ class ActivityMapper extends QBMapper {
 	}
 
 	/**
+	 * Like hasRecentEntry() but returns the row itself. Used by the mail
+	 * listeners to backfill data (e.g. the RFC message id) onto a row that was
+	 * logged from an event which does not carry it.
+	 */
+	public function findRecentEntry(?int $projectId, string $type, string $summary, int $withinSeconds = 60): ?ActivityEntry {
+		$since = time() - $withinSeconds;
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('activity_type', $qb->createNamedParameter($type)))
+			->andWhere($qb->expr()->eq('summary', $qb->createNamedParameter($summary)))
+			->andWhere($qb->expr()->gte('occurred_at', $qb->createNamedParameter($since, IQueryBuilder::PARAM_INT)))
+			->orderBy('id', 'DESC')
+			->setMaxResults(1);
+
+		if ($projectId !== null) {
+			$qb->andWhere($qb->expr()->eq(
+				'project_id',
+				$qb->createNamedParameter($projectId, IQueryBuilder::PARAM_INT),
+			));
+		} else {
+			$qb->andWhere($qb->expr()->isNull('project_id'));
+		}
+
+		try {
+			return $this->findEntity($qb);
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return null;
+		}
+	}
+
+	/**
 	 * True when an activity row already carries $dedupeKey. Used by the mail
 	 * listeners to guarantee one row per RFC Message-ID.
 	 */

@@ -243,7 +243,7 @@ class ProjectService {
 	 * is the immediate parent of the written file (matched by $folderNodeId).
 	 * Called by NodeWrittenListener whenever a file is written inside NC Files.
 	 */
-	public function logFileUploaded(int $folderNodeId, string $fileName, ?string $actorUserId): void {
+	public function logFileUploaded(int $folderNodeId, string $fileName, ?string $actorUserId, ?int $fileId = null): void {
 		$summary = sprintf('File "%s" uploaded to project folder', $fileName);
 		foreach ($this->mapper->findByFolderNodeId($folderNodeId) as $project) {
 			// Deduplicate rapid-fire events (editor autosave, desktop-sync
@@ -256,12 +256,17 @@ class ProjectService {
 			)) {
 				continue;
 			}
+			$metadata = ['file_name' => $fileName];
+			// The file id lets the activity timeline deep-link to /f/<fileid>.
+			if ($fileId !== null && $fileId > 0) {
+				$metadata['file_id'] = $fileId;
+			}
 			$this->activity->log(
 				contactCacheId: $project->getContactCacheId(),
 				type: ActivityService::TYPE_FILE_UPLOADED,
 				summary: $summary,
 				projectId: $project->getId(),
-				metadata: ['file_name' => $fileName],
+				metadata: $metadata,
 				actorUserId: $actorUserId,
 			);
 		}

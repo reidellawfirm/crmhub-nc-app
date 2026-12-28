@@ -193,7 +193,8 @@
 							v-for="entry in recentActivity"
 							:key="entry.id"
 							class="rd-activity-row"
-							:class="`rd-activity-row--${typeKey(entry.activityType)}`">
+							:class="[`rd-activity-row--${typeKey(entry.activityType)}`, { 'rd-activity-row--clickable': !!linkTarget(entry) }]"
+							@click="openActivity(entry)">
 							<span class="rd-activity-row__dot">
 								<component :is="iconFor(entry.activityType)" :size="14" />
 							</span>
@@ -205,13 +206,26 @@
 									<span
 										v-if="entry.contactName"
 										class="rd-activity-row__contact"
-										@click.prevent="entry.contactCacheId && $router.push({ name: 'contact', params: { id: entry.contactCacheId } })">
+										@click.stop="entry.contactCacheId && $router.push({ name: 'contact', params: { id: entry.contactCacheId } })">
 										{{ entry.contactName }}
 									</span>
 									<span class="rd-activity-row__time" :title="absoluteTime(entry.occurredAt)">
 										{{ relativeTime(entry.occurredAt) }}
 									</span>
 								</span>
+							</span>
+							<span v-if="rowLinks(entry).length" class="rd-activity-row__links">
+								<a
+									v-for="link in rowLinks(entry)"
+									:key="link.key"
+									:href="link.href"
+									target="_blank"
+									rel="noreferrer"
+									class="rd-activity-row__link"
+									:title="t('crmhub_nc_app', link.label)"
+									@click.stop>
+									{{ t('crmhub_nc_app', link.short) }}
+								</a>
 							</span>
 						</li>
 					</ol>
@@ -302,6 +316,7 @@ import CardIcon from 'vue-material-design-icons/CardAccountDetailsOutline.vue'
 import FileIcon from 'vue-material-design-icons/FileDocumentOutline.vue'
 import FolderEditIcon from 'vue-material-design-icons/FolderEditOutline.vue'
 import api from '../api.js'
+import { primaryTarget, externalTargets } from '../activityLinks.js'
 import { bus, EVT_CONTACTS_CHANGED, EVT_ACTIVITY_CHANGED } from '../bus.js'
 
 const TYPE_MAP = {
@@ -484,6 +499,15 @@ export default {
 			return Math.round((count / total) * 100)
 		},
 		// ── Activity helpers ──────────────────────────────────────────
+		/** Primary CRM destination for a row (project when present, else contact). */
+		linkTarget(entry) { return primaryTarget(entry) },
+		/** Type-specific "open elsewhere" chips (Mail / Files / Deck). */
+		rowLinks(entry) { return externalTargets(entry) },
+		/** Clicking the row navigates to its CRM record. */
+		openActivity(entry) {
+			const target = this.linkTarget(entry)
+			if (target) this.$router.push(target)
+		},
 		typeKey(type)  { return (TYPE_MAP[type] && TYPE_MAP[type].key)  || 'default' },
 		iconFor(type)  { return (TYPE_MAP[type] && TYPE_MAP[type].icon) || ClockOutlineIcon },
 		labelFor(type) {
@@ -936,6 +960,43 @@ export default {
 .rd-activity-row__time {
 	font-size: $rd-font-xs;
 	color: $rd-text-muted;
+}
+
+/* Whole-row navigation to the CRM record (project or contact). */
+.rd-activity-row--clickable {
+	cursor: pointer;
+
+	&:hover .rd-activity-row__title,
+	&:focus-within .rd-activity-row__title { text-decoration: underline; }
+}
+
+/* Type-specific "open elsewhere" chips (Email / File / Card). */
+.rd-activity-row__links {
+	display: flex;
+	align-items: center;
+	gap: $rd-space-1;
+	flex-shrink: 0;
+	margin-left: auto;
+	padding-left: $rd-space-2;
+}
+
+.rd-activity-row__link {
+	font-size: $rd-font-xs;
+	font-weight: 600;
+	color: $rd-primary;
+	text-decoration: none;
+	padding: 2px 6px;
+	border: 1px solid $rd-border;
+	border-radius: $rd-radius-sm;
+	white-space: nowrap;
+	background: $rd-bg-card;
+
+	&:hover,
+	&:focus-visible {
+		background: $rd-primary-soft;
+		border-color: $rd-primary;
+		text-decoration: none;
+	}
 }
 
 // ── Skeleton shimmer ──────────────────────────────────────────────────────────

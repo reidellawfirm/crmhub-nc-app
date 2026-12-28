@@ -98,7 +98,7 @@ class NodeWrittenListener implements IEventListener {
 					break;
 				}
 
-				$this->projects->logFileUploaded($folderId, $fileName, $actorUserId);
+				$this->projects->logFileUploaded($folderId, $fileName, $actorUserId, $node->getId());
 
 				try {
 					$folder = $folder->getParent();

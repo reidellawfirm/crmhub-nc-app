@@ -123,9 +123,15 @@ class MailMessagesSynchronizedListener implements IEventListener {
 			// A mail sent FROM Nextcloud Mail was already logged by MailMessageSentListener
 			// (MessageSentEvent) when it went out; the Sent-mailbox copy reaches us on a
 			// later sync with a slightly different timestamp, so an exact key match is
-			// unreliable. Skip when the same summary was logged recently.
+			// unreliable. Skip when the same summary was logged recently — but first
+			// backfill the RFC message id onto that row if it is missing: the send
+			// event has no message id, and the timeline uses it to deep-link to the
+			// message in Nextcloud Mail.
 			if ($isSent
 				&& $this->activityMapper->hasRecentEntry(null, ActivityService::TYPE_EMAIL_SENT, $summaryLine, self::SENT_DEDUPE_WINDOW)) {
+				if ($rfcMessageId !== '') {
+					$this->backfillMessageId($summaryLine, $rfcMessageId);
+				}
 				continue;
 			}
 
@@ -149,6 +155,34 @@ class MailMessagesSynchronizedListener implements IEventListener {
 				dedupeKey: $dedupeKey !== '' ? $dedupeKey : null,
 			);
 		}
+	}
+
+	/**
+	 * A message sent from Nextcloud Mail is logged at send time by
+	 * MailMessageSentListener (MessageSentEvent), which carries no RFC message
+	 * id. When the Sent mailbox sync later sees the same message it has the id —
+	 * merge it into the existing row's metadata so the timeline can deep-link to
+	 * the message in Mail.
+	 */
+	private function backfillMessageId(string $summaryLine, string $rfcMessageId): void {
+		$row = $this->activityMapper->findRecentEntry(
+			null,
+			ActivityService::TYPE_EMAIL_SENT,
+			$summaryLine,
+			self::SENT_DEDUPE_WINDOW,
+		);
+		if ($row === null) {
+			return;
+		}
+		$metadata = $row->getMetadataJson() !== null
+			? (json_decode($row->getMetadataJson(), true) ?: [])
+			: [];
+		if (!empty($metadata['rfc_message_id'])) {
+			return;
+		}
+		$metadata['rfc_message_id'] = mb_substr($rfcMessageId, 0, 255);
+		$row->setMetadataJson(json_encode($metadata));
+		$this->activityMapper->update($row);
 	}
 
 	/**

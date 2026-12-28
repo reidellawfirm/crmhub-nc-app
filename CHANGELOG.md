@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.7
+- **Activity rows are now clickable.** In the Overview *Recent activity* list and the Activity timeline (Overview, activity page, contact/project detail, Contacts panel) the whole row navigates to the CRM record — the **project** when the event belongs to one, otherwise the **contact**.
+- **Type-specific deep links on each row**:
+  - email rows → *Email ↗* opens the message in Nextcloud Mail (`/apps/mail/open/<base64url(message-id)>`, Mail's own direct-link format);
+  - file rows → *File ↗* opens `/f/<fileid>`;
+  - Deck rows → *Card ↗* opens the card on its board.
+- Shared helper `src/activityLinks.js` used by both views so behaviour is identical everywhere.
+- File-upload activity now records the **file id** (`metadata.file_id`) — needed for the `/f/<fileid>` deep link (new uploads only; existing rows keep the file name).
+- Outbound mail rows logged from Mail's send event now get their **RFC message id backfilled** by the Sent-mailbox sync (the send event carries none), so sent mail also links into Mail.
+- Screenshot URLs in `info.xml` retargeted to the `v0.5.7` tag. No database migrations.
+
 ## 0.5.6
 - **Fixed the “Recent client activity” Dashboard widget spinning forever.** Nextcloud 34/35 only renders API widgets that implement `OCP\Dashboard\IAPIWidgetV2` (its front-end checks `item_api_versions.includes(2)` and calls `/api/v2/widget-items`). The widget implemented only the legacy v1 `IAPIWidget`, so the dashboard fell back to the script-widget path — and the app's `src/dashboard.js` is an empty stub, so the panel stayed loading indefinitely.
 - `CrmActivityWidget` now implements `IAPIWidgetV2` as well as `IAPIWidget`; `getItemsV2()` returns the same activity items wrapped in `WidgetItems` (with “No recent client activity” as the empty-content message).
